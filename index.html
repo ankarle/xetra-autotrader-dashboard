@@ -604,13 +604,19 @@ async function tick(){
   const sec=(s.sectors||[]).map(x=>{
     const cls=(x.class||"").toUpperCase();
     const c=cls==="STRONG"?"ok":cls==="WEAK"?"bad":"warn";
-    return `<tr><td>${x.rank}</td><td class="name">${x.sector}</td>`+
-     `<td>${fmt(x.score)}</td><td class="${c}">${x.class}</td>`+
+    return `<tr>`+
+     `<td>${x.rank}</td>`+
+     `<td class="name">${x.sector}</td>`+
+     `<td>${fmt(x.score)}</td>`+
+     `<td class="${c}">${x.class}</td>`+
      `<td class="${(x.ret_7d||0)>=0?"ok":"bad"}">${fmt(x.ret_7d)}%</td>`+
      `<td class="${(x.ret_30d||0)>=0?"ok":"bad"}">${fmt(x.ret_30d)}%</td>`+
      `<td class="${(x.rs_7d||0)>=0?"ok":"bad"}">${fmt(x.rs_7d)}%</td>`+
      `<td class="${(x.rs_30d||0)>=0?"ok":"bad"}">${fmt(x.rs_30d)}%</td>`+
-     `<td>${x.breadth}%</td><td>${x.trend}</td><td>${x.count}</td></tr>`;
+     `<td>${x.breadth}%</td>`+
+     `<td>${x.trend}</td>`+
+     `<td>${x.count}</td>`+
+     `</tr>`;
   }).join("");
   document.getElementById("sectors").innerHTML=
    `<tr><th>#</th><th class="name">sector</th><th>score</th><th>class</th>`+
@@ -625,8 +631,10 @@ async function tick(){
     const daxp=b.dax_perf_since_inception_pct;
     const inc=b.inception_date||"?";
     const lots=(b.lots||[]).map(l=>`<tr>`+
-      `<td>${l.ticker}</td><td class="name">${l.company||""}</td>`+
-      `<td class="name small">${l.sector||""}</td><td>#${l.lot}</td>`+
+      `<td>${l.ticker}</td>`+
+      `<td class="name">${l.company||""}</td>`+
+      `<td class="name xs">${l.sector||""}</td>`+
+      `<td>#${l.lot}</td>`+
       `<td class="xs">${pdate(l.purchase)}</td>`+
       `<td>${l.shares}</td><td>€${fmt(l.entry)}</td><td>€${fmt(l.current)}</td>`+
       `<td>${l.score==null?"–":(+l.score).toFixed(1)}</td>`+
@@ -660,11 +668,18 @@ async function tick(){
       `</div>`;
   }).join("");
 
-  const t10=(s.top10||[]).map(c=>`<tr><td>${c.ticker}</td>`+
+  /* ---- top 10 ---- */
+  const t10=(s.top10||[]).map(c=>`<tr>`+
+   `<td>${c.ticker}</td>`+
    `<td class="name">${c.company||""}</td>`+
-   `<td class="name small">${c.sector||""}</td><td>${fmt(c.score)}</td>`+
-   `<td>${fmt(c.dist_sma200)}</td><td>${fmt(c.rsi)}</td><td>${fmt(c.p63)}</td>`+
-   `<td>${c.rank63||"–"}</td><td>${c.zone||"–"}</td></tr>`).join("");
+   `<td class="name xs">${c.sector||""}</td>`+
+   `<td>${fmt(c.score)}</td>`+
+   `<td>${fmt(c.dist_sma200)}</td>`+
+   `<td>${fmt(c.rsi)}</td>`+
+   `<td>${fmt(c.p63)}</td>`+
+   `<td>${c.rank63||"–"}</td>`+
+   `<td>${c.zone||"–"}</td>`+
+   `</tr>`).join("");
   document.getElementById("top10").innerHTML=
    `<tr><th>ticker</th><th class="name">company</th><th class="name">sector</th>`+
    `<th>score</th><th>dist200</th><th>rsi</th><th>63d%</th>`+
