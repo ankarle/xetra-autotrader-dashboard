@@ -1,8 +1,13 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- empty data-URI icon: stops the browser requesting /favicon.ico (kills the 404 log noise) -->
 <link rel="icon" href="data:,">
-<title>Auto-Trader Public Monitor</title><style>
+<!-- public.html - the PUBLIC GitHub Pages view (published as index.html).
+     Data: public.json + equity_history.json (both sanitized by
+     dashboard_writer.py: no news, no live portfolio, no broker-bound
+     books, no trade reasons). The private view is private.html. -->
+<title>Auto-Trader Monitor</title><style>
 body{font:13px/1.45 -apple-system,Segoe UI,sans-serif;background:#111;color:#ddd;margin:16px}
 h1{color:#9fd;font-size:19px;margin:0 0 4px;letter-spacing:1px}
 .version{color:#777;font-size:11px;font-weight:400;vertical-align:super;margin-left:4px}
@@ -15,16 +20,13 @@ table{border-collapse:collapse;width:100%}td,th{padding:3px 8px;border-bottom:1p
 th{color:#889}td:first-child,th:first-child{text-align:left}
 .name{text-align:left}
 #heart{font-size:16px;font-weight:700}
+input{background:#222;color:#ddd;border:1px solid #444;border-radius:4px;padding:4px}
 .small{color:#777;font-size:12px}
 .xs{font-size:11px;color:#ddd}
 /* secondary text: same white as data cells, size-only (was grey #777 — 'name small'/'name xs' class chains made sector/company hard to read) */
 td.small,td.xs,th.small,th.xs{color:#ddd}
+a{color:#9fd;text-decoration:none}a:hover{text-decoration:underline}
 .perf{margin-left:12px}
-/* banner link: keep the bright cyan ALSO after visiting (browser default a:visited purple is nearly invisible on dark) */
-a:visited{color:#9fd}
-.banner a{color:#9fd;font-size:15px;text-decoration:none}
-.banner a:hover{color:#fda;font-size:15px;text-decoration:underline}
-h3{margin:2px 0;font-weight:600}
 /* ---- phase wheel: market-cycle octagon, CRASH override in the center ---- */
 #wheel{position:relative;width:360px;height:320px;margin:4px auto}
 .wnode{position:absolute;width:100px;text-align:center;font-size:11px;
@@ -38,8 +40,7 @@ h3{margin:2px 0;font-weight:600}
 </style></head><body>
 
 <h1>XETRA AUTOTRADER <span class="version">v1.0</span></h1>
-<div class="tagline">Auto-Trader XETRA · public view · Not investment advice, no liability assumed. Past performance is not indicative of future results. Trading involves risk of loss.</div>
-<div class="tagline">All trades are <b>virtual trades</b> — no real orders are placed. They are executed on real intraday XETRA market data, 15 minutes delayed, and include realistic commissions, slippage and interest — so results are equivalent to what real trades would have achieved.</div>
+<div class="tagline">Auto-Trader XETRA · public view</div>
 
 <div class="tile"><span id="heart">…</span>
   <div id="hsub" class="small"></div></div>
@@ -72,7 +73,7 @@ h3{margin:2px 0;font-weight:600}
       <b style="color:#9fd">vix-eq</b> — annualized 21-day DAX volatility (VIX-style; higher = more nervous market)<br>
       <b style="color:#9fd">DAX (source)</b> — index level and day change; the bracketed source is intraday or daily close<br>
       <b style="color:#9fd">MOM / BPP</b> — the two strategy books (momentum / bear-protector); as Top-10 zones: which book's entry gate the candidate fits<br>
-      <b style="color:#9fd">zone</b> — which book's entry gate the candidate currently fits<br>
+      <b style="color:#9fd">zone</b> — which book's entry gate the candidate currently fits: BPP = 2–9% above its 200-day average (bear-protector band), MOM = >9% (momentum territory), − = below 2%, fits neither<br>
       <b style="color:#9fd">num</b> — number of stocks in the sector (sector table)<br>
       <b style="color:#9fd">RS7d / RS30d</b> — sector's relative strength vs the DAX: sector return minus DAX return, 7d and 30d windows (%)<br>
       <b style="color:#9fd">score</b> — weighted momentum score, 0–100 (sectors: sector average; Top-10: composite technical score of the stock)<br>
@@ -80,8 +81,6 @@ h3{margin:2px 0;font-weight:600}
       <b style="color:#9fd">rsi</b> — Relative Strength Index (14d), 0–100; >70 overbought, <30 oversold<br>
       <b style="color:#9fd">63d% / rank63</b> — 63-trading-day return and its rank among the universe<br>
       <b style="color:#9fd">entry / cur / stop</b> — purchase price, current price, stop-loss trigger (€)<br>
-      <b style="color:#9fd">score (portfolio)</b> — the held stock's composite technical score right now (0–100)<br>
-      <b style="color:#9fd">day</b> — the position's gain/loss since the previous day's close (%, green = up / red = down; lots bought today measure from their entry)<br>
       <b style="color:#9fd">stop dist</b> — distance from current price down to the stop-loss (%)<br>
       <b style="color:#9fd">weight</b> — the lot's share of the book's total value (%)<br>
       <b style="color:#9fd">pnl</b> — realized profit/loss of the trade (€, net of commission)<br>
@@ -103,20 +102,14 @@ h3{margin:2px 0;font-weight:600}
   <div class="xs" style="margin-top:2px">background: <span style="color:#7d5">▮ bull phases</span> · <span style="color:#fc5">▮ transitions</span> · <span style="color:#f66">▮ bear / crash</span> · dots: <span style="color:#7d5">● buy</span> / <span style="color:#f66">● sell</span> (circle colour = book) &middot; <b>zoom:</b> wheel = time &middot; Shift+wheel = &euro; &middot; Ctrl+wheel = both &middot; drag = pan &middot; double-click = reset</div>
 </div>
 
-<div id="traders"></div><br>
 
-<div class="tagline banner"><h3>
- <a href="https://github.com/sponsors/ankarle" target="_blank" rel="noopener">&gt;&gt;&gt; Support with GitHub </a>
- <a href="https://paypal.me/AnKarle" target="_blank" rel="noopener">or Paypal ☕ &lt;&lt;&lt;</a><br><br>
-</h3></div>
+<div id="traders"></div>
 
-<!-- visitor counter (CountAPI, cookie-less; owner visits are not counted) -->
-<div class="tile" style="text-align:center">
-  <span class="caption"><span id="visits">…</span> visits</span>
-</div>
 <script>
+/* ---------- formatting helpers ---------- */
 const fmt=(x)=>x==null?"–":(typeof x==="number"
   ?x.toLocaleString("de-DE",{maximumFractionDigits:2}):x);
+const eur=(v)=>v==null?"–":"€"+fmt(v);
 const esc=(s)=>(s==null?"":String(s)
   .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
   .replace(/"/g,"&quot;"));
@@ -124,10 +117,19 @@ function phaseColor(p){return /MARKUP|SETTLE_UP|PEAK/.test(p||"")?"#7d5":
   /MARKDOWN|SETTLE_DOWN|CRASH/.test(p||"")?"#f66":"#fc5";}
 function perfClass(p){return p==null?"":p>=0?"ok":"bad";}
 const dname=(b,n)=>(b&&b.display_name)||n;
-const BOOK_SHORT={"MOM3":"MOM","BPM_Floor_Pyr":"BPP","ADA3":"ADA","BPM_Wide_Ladder":"BWL","PORT_A2WL":"A2WL"};
+const BOOK_SHORT={"MOM3":"MOM","BPM_Floor_Pyr":"BPP","ADA3":"ADA","BPM_Wide_Ladder":"BWL","PORT_A2WL":"A2WL","PORT_M3WL":"M3WL","PORT_TRI":"TRI"};
 const pdate=(iso)=>!iso?"–":new Date(iso).toLocaleString("de-DE",
   {timeZone:"Europe/Berlin",year:"2-digit",month:"2-digit",day:"2-digit",
    hour:"2-digit",minute:"2-digit"});
+const ndate=(iso)=>!iso?"–":new Date(iso).toLocaleString("de-DE",
+  {timeZone:"Europe/Berlin",day:"2-digit",month:"2-digit",
+   hour:"2-digit",minute:"2-digit"});
+const ageTxt=(iso)=>{
+  if(!iso) return "";
+  const t=Date.parse(iso); if(isNaN(t)) return "";
+  const s=Math.round((Date.now()-t)/1000);
+  return s<90?s+"s ago":(s<5400?Math.round(s/60)+" min ago":ndate(iso));
+};
 
 const WHEEL_ORDER=["PEAK","PULLBACK","MARKDOWN","SETTLE_DOWN",
                    "BOTTOMING","REBOUND","MARKUP","SETTLE_UP"];
@@ -153,7 +155,7 @@ async function loadDaxSeries(){
   let rows=[];
   for(let i=0;i<8;i++){
     // history files are named per-minute of their cycle; probe backwards
-    // second by second is too slow — instead list via latest.json age is
+    // second by second is too slow — instead list via public.json age is
     // impossible, so we probe the last N minutes from now
     const d=new Date(Date.now()-i*60000);
     const name="history_"+d.toISOString().slice(0,10).replace(/-/g,"")
@@ -163,10 +165,10 @@ async function loadDaxSeries(){
       if(j&&j.ts) rows.push({ts:j.ts,p:j.heartbeat&&j.heartbeat.dax_price});
     }catch(e){/* absent minute — normal, the ring only has cycle minutes */}
   }
-  // too sparse? fall back: use just latest.json so the chart still renders
+  // too sparse? fall back: use just public.json so the chart still renders
   if(rows.length<3){
     try{
-      const j=await(await fetch("latest.json?"+Date.now())).json();
+      const j=await(await fetch("public.json?"+Date.now())).json();
       if(j&&j.ts) rows=[{ts:j.ts,p:j.heartbeat&&j.heartbeat.dax_price}];
     }catch(e){}
   }
@@ -174,18 +176,19 @@ async function loadDaxSeries(){
   _histCache.rows=rows;
   return rows;
 }
-/* ---- Inception equity chart: books + DAX, from equity_history.json ----
-   PAN & ZOOM (vanilla canvas, no library). The view window lives in data
-   coordinates, survives the 30 s refresh redraws, and auto-follows new
-   data while its right edge sits at the newest point:
+/* ---- Inception equity chart: the auto-trader books + DAX, from
+   equity_history.json (the sanitized copy published for this page) ----
+   PAN & ZOOM (vanilla canvas, no library). Each chart owns its view
+   window in data coordinates, survives the 30 s refresh redraws, and
+   auto-follows new data while its right edge sits at the newest point:
      wheel            zoom the time axis around the cursor
      Shift + wheel    zoom the EUR axis around the cursor
      Ctrl/Cmd + wheel zoom both axes (touch: pinch gesture)
      drag             pan both axes
      double-click     reset to the full-history view
    Until you zoom/pan Y manually, Y auto-fits the VISIBLE slice. A
-   crosshair readout shows the date and every series' value at the
-   cursor's nearest day. */
+   crosshair readout shows the date, the market phase band under the
+   cursor, and every series' value at the cursor's nearest day. */
 const _eqCache={ts:0,data:null};
 async function loadEquity(){
   if(_eqCache.data && Date.now()-_eqCache.ts<300000) return _eqCache.data;
@@ -195,15 +198,20 @@ async function loadEquity(){
   }catch(e){return null;}
 }
 
-const _eqView={t0:null,t1:null,rlo:null,rhi:null,yAuto:true,follow:true};
-const _eqExt={T0:0,T1:0,lo:0,hi:1};   // full-data extents (zoom clamps)
-let _eqLast=null,_eqHover=null,_eqRaf=0;
-window._eqView=_eqView;               // exposed for debugging / tests
+const SERIES_COLORS={
+  "MOM3":"#9fd",               // cyan    (unchanged)
+  "BPM_Floor_Pyr":"#fda",      // amber   (unchanged)
+  "BPM_Wide_Ladder":"#ba68c8", // violet
+  "ADA2":"#81c784",            // green
+  "PORT_M3WL":"#f06292",       // pink
+  "PORT_A2WL":"#ffd54f",       // yellow
+  "PORT_TRI":"#7986cb",        // indigo
+  "LIVE":"#ff8a65"             // the private real-money portfolio
+};
+const FALLBACK_COLS=["#64b5f6","#ff8a65","#9575cd","#aed581","#fff176",
+  "#4db6ac","#e57373","#90a4ae","#a1887f","#80cbc4"];
 
-function drawEquity(eq){
-  _eqLast=eq;
-  const cv=document.getElementById("daxchart");
-  if(!cv) return;
+function paintEquity(cv, eq, st, cfg){
   const ctx=cv.getContext("2d");
   const W=cv.width,H=cv.height;
   ctx.clearRect(0,0,W,H);
@@ -214,29 +222,20 @@ function drawEquity(eq){
   const series=[];
   for(const [name,pts] of Object.entries(eq.series||{}))
     series.push({name:name,pts:pts.slice(),color:null});
-  series.push({name:"DAX (indexed)",pts:dax.map(p=>[p[0],p[1]]),color:"#889"});
+  series.push({name:"DAX",pts:dax.map(p=>[p[0],p[1]]),color:"#889"});
   /* one DISTINCT colour per curve: the two original books keep their
      historical hue (MOM3 cyan, BPP amber) so long-time readers are not
      re-trained; the newly promoted books + blend portfolios get their
-     own hue; DAX stays the grey benchmark. Unknown/future books fall
-     back to a 10-colour wheel so no two curves ever share a colour. */
-  const SERIES_COLORS={
-    "MOM3":"#9fd",               // cyan    (unchanged)
-    "BPM_Floor_Pyr":"#fda",      // amber   (unchanged)
-    "BPM_Wide_Ladder":"#ba68c8", // violet
-    "ADA2":"#81c784",            // green
-    "PORT_M3WL":"#f06292",       // pink
-    "PORT_A2WL":"#ffd54f",       // yellow
-    "PORT_TRI":"#7986cb"         // indigo
-  };
-  const FALLBACK_COLS=["#64b5f6","#ff8a65","#9575cd","#aed581","#fff176",
-    "#4db6ac","#e57373","#90a4ae","#a1887f","#80cbc4"];
+     own hue; the private live portfolio is orange; DAX stays the grey
+     benchmark. Unknown/future books fall back to a 10-colour wheel so
+     no two curves ever share a colour. */
   let _fb=0;
   series.forEach(s=>{if(s.color===null)
-    s.color=SERIES_COLORS[s.name]||FALLBACK_COLS[_fb++%FALLBACK_COLS.length];});
+    s.color=(cfg.colors&&cfg.colors[s.name])||SERIES_COLORS[s.name]||
+             FALLBACK_COLS[_fb++%FALLBACK_COLS.length];});
   /* colour legend under the chart (the right-edge labels only mark the
      last visible point; the legend identifies every curve at any zoom) */
-  const lg=document.getElementById("eqlegend");
+  const lg=cfg.legendId?document.getElementById(cfg.legendId):null;
   if(lg) lg.innerHTML=series.map(s=>
     `<span style="color:${s.color}">&#9679;</span>${esc(BOOK_SHORT[s.name]||s.name)}`)
     .join("&ensp;");
@@ -250,10 +249,10 @@ function drawEquity(eq){
   const T0=Math.min(...xs),T1=Math.max(...xs);
   if(!isFinite(lo)||!isFinite(T0)||T1<=T0){
     ctx.fillStyle="#777";ctx.fillText("no data yet",10,H/2);return;}
-  _eqExt.T0=T0;_eqExt.T1=T1;_eqExt.lo=lo;_eqExt.hi=hi;
+  const V=st.view,E=st.ext;
+  E.T0=T0;E.T1=T1;E.lo=lo;E.hi=hi;
 
   /* ---- view window (pan/zoom state; defaults to the full history) ---- */
-  const V=_eqView;
   if(V.t0==null){V.t0=T0;V.t1=T1;V.yAuto=true;V.follow=true;}
   else if(V.follow&&T1>V.t1){          // right edge at the newest point:
     const d=T1-V.t1;                   // slide the window with new data
@@ -278,7 +277,8 @@ function drawEquity(eq){
     MARKDOWN:"rgba(255,102,102,0.12)",SETTLE_DOWN:"rgba(255,102,102,0.08)",
     BOTTOMING:"rgba(252,165,5,0.10)",REBOUND:"rgba(252,165,5,0.14)",
     CRASH:"rgba(255,102,102,0.22)"};
-  const phases=(eq.phases||[]).filter(p=>!isNaN(Date.parse(p[0])));
+  const phases=(eq.phases||[]).filter(p=>!isNaN(Date.parse(p[0])))
+    .sort((a,b)=>Date.parse(a[0])-Date.parse(b[0]));
   for(let i=0;i<phases.length;i++){
     const c=PHCOL[phases[i][1]];
     if(!c) continue;
@@ -289,13 +289,11 @@ function drawEquity(eq){
     ctx.fillRect(x0,2,Math.max(1,x1-x0),H-24);
   }
 
-  /* ---- trade markers: circle in the book's colour; fill green=buy, red=sell
-     (FIX: this block used to be nested inside the phases-if — markers
-     never rendered while eq.phases was still empty) ---- */
+  /* ---- trade markers: circle in the book's colour; fill green=buy, red=sell ---- */
   const trades=eq.trades||[];
   series.forEach(s=>{
     if(!s.pts.length) return;
-    const tbn=s.name;   // series names == book names
+    const tbn=s.name;   // series names == book names ("LIVE" on the live chart)
     trades.filter(t=>t.book===tbn||BOOK_SHORT[t.book]===tbn||
                      (BOOK_SHORT[tbn]||tbn)===t.book).forEach(t=>{
       const tt=Date.parse(t.ts);
@@ -403,14 +401,22 @@ function drawEquity(eq){
   }
 
   /* ---- crosshair readout (position set by the pan/zoom wiring below) ---- */
-  const hv=_eqHover;
+  const hv=st.hover;
   if(hv&&hv.px>=0&&hv.px<=W-102&&hv.py>=16&&hv.py<=H-24){
     const tc=xInv(hv.px);
     ctx.strokeStyle="#666";ctx.setLineDash([4,3]);
     ctx.beginPath();ctx.moveTo(hv.px,16);ctx.lineTo(hv.px,H-24);ctx.stroke();
     ctx.setLineDash([]);
-    const lines=[new Date(tc).toLocaleDateString("de-DE",
-      {day:"2-digit",month:"2-digit",year:"numeric"})];
+    const lines=[{t:new Date(tc).toLocaleDateString("de-DE",
+      {day:"2-digit",month:"2-digit",year:"numeric"}),c:"#aaa"}];
+    /* market phase at the cursor: the band the cursor sits in, in its
+       wheel colour. Same lookup the background bands paint (the LAST
+       phase whose date is at/before the cursor), so readout and shading
+       can never disagree. */
+    let phAt=null;
+    for(const p of phases){const pt=Date.parse(p[0]);
+      if(pt<=tc) phAt=p[1]; else break;}
+    if(phAt) lines.push({t:"phase "+phAt,c:phaseColor(phAt)});
     const dots=[];
     ctx.font="11px sans-serif";
     series.forEach(s=>{
@@ -419,14 +425,14 @@ function drawEquity(eq){
       s.pts.forEach(p=>{const d=Math.abs(Date.parse(p[0])-tc);
         if(d<bd){bd=d;best=p;}});
       dots.push({s:s,p:best});
-      lines.push(`${BOOK_SHORT[s.name]||s.name} \u20ac`+
-                 Math.round(best[1]).toLocaleString("de-DE"));
+      lines.push({t:`${BOOK_SHORT[s.name]||s.name} \u20ac`+
+                 Math.round(best[1]).toLocaleString("de-DE"),c:s.color});
     });
     dots.forEach(d=>{
       ctx.beginPath();ctx.arc(x(Date.parse(d.p[0])),y(d.p[1]),3.5,0,7);
       ctx.strokeStyle=d.s.color;ctx.lineWidth=1.5;ctx.stroke();
     });
-    const bw=Math.max(...lines.map(l=>ctx.measureText(l).width))+12;
+    const bw=Math.max(...lines.map(l=>ctx.measureText(l.t).width))+12;
     const bh=lines.length*15+8;
     let bx=hv.px+10; if(bx+bw>W-6) bx=hv.px-10-bw;
     const by=Math.min(Math.max(16,hv.py-bh/2),H-24-bh);
@@ -435,16 +441,14 @@ function drawEquity(eq){
     if(ctx.roundRect) ctx.roundRect(bx,by,bw,bh,5); else ctx.rect(bx,by,bw,bh);
     ctx.fill();ctx.stroke();
     lines.forEach((l,i)=>{
-      ctx.fillStyle=i?(dots[i-1]?dots[i-1].s.color:"#ddd"):"#aaa";
-      ctx.fillText(l,bx+6,by+16+i*15);
+      ctx.fillStyle=l.c;
+      ctx.fillText(l.t,bx+6,by+16+i*15);
     });
   }
 }
 
 /* ---- pan & zoom wiring: mouse wheel, drag, pinch, double-click ---- */
-(function(){
-  const cv=document.getElementById("daxchart");
-  if(!cv) return;
+function wireEquity(cv, st, cfg){
   const PL=8,PR=110,PT=16,PB=24;         // plot-area inset (matches x()/y())
   const ZOOM=1.2;                        // 20% per wheel step
   const MINSPAN=2*86400000;              // never tighter than ~2 days
@@ -458,12 +462,12 @@ function drawEquity(eq){
     return {px:(e.clientX-r.left)*(cv.width/r.width),
             py:(e.clientY-r.top)*(cv.height/r.height)};
   };
-  const redraw=()=>{ if(_eqLast) drawEquity(_eqLast); };
-  const queue=()=>{ if(!_eqRaf) _eqRaf=requestAnimationFrame(()=>{
-    _eqRaf=0;redraw();}); };
+  const redraw=()=>{ if(st.last) paintEquity(cv,st.last,st,cfg); };
+  const queue=()=>{ if(!st.raf) st.raf=requestAnimationFrame(()=>{
+    st.raf=0;redraw();}); };
 
   function clampView(){
-    const V=_eqView,E=_eqExt,full=E.T1-E.T0;
+    const V=st.view,E=st.ext,full=E.T1-E.T0;
     const span=Math.min(Math.max(V.t1-V.t0,MINSPAN),full*1.5);
     const lt=E.T0-full*0.25,rt=E.T1+full*0.25;
     let t1=Math.min(Math.max(V.t1,lt+span),rt);
@@ -476,13 +480,13 @@ function drawEquity(eq){
     V.rlo=rlo;V.rhi=rlo+vs;
   }
   function afterMove(){
-    const V=_eqView,E=_eqExt;
+    const V=st.view,E=st.ext;
     clampView();
     V.follow=(V.t1>=E.T1-0.02*(E.T1-E.T0));
     redraw();
   }
   cv.addEventListener("wheel",e=>{
-    if(!_eqLast||_eqView.t0==null) return;
+    if(!st.last||st.view.t0==null) return;
     e.preventDefault();
     const p=pos(e);
     const k=Math.pow(ZOOM,e.deltaY>0?1:-1);   // wheel up = zoom in
@@ -490,7 +494,7 @@ function drawEquity(eq){
     zoomAt(p.px,p.py,(both||!e.shiftKey)?k:1,(both||e.shiftKey)?k:1);
   },{passive:false});
   function zoomAt(px,py,kx,ky){
-    const V=_eqView;
+    const V=st.view;
     if(kx!==1){                         // zoom X around the cursor
       const tc=V.t0+((px-PL)/(cv.width-PR))*(V.t1-V.t0);
       V.t0=tc-(tc-V.t0)*kx;V.t1=tc+(V.t1-tc)*kx;
@@ -503,18 +507,18 @@ function drawEquity(eq){
     afterMove();
   }
   cv.addEventListener("pointerdown",e=>{
-    if(!_eqLast) return;
+    if(!st.last) return;
     try{cv.setPointerCapture(e.pointerId);}catch(_){} // synthetic events
     pointers.set(e.pointerId,pos(e));
     if(pointers.size===2){              // pinch: remember the base window
       const [a,b]=[...pointers.values()];
       pinch={d0:Math.hypot(a.px-b.px,a.py-b.py)||1,
-             t0:_eqView.t0,t1:_eqView.t1,rlo:_eqView.rlo,rhi:_eqView.rhi};
+             t0:st.view.t0,t1:st.view.t1,rlo:st.view.rlo,rhi:st.view.rhi};
       drag=null;
     }else if(e.button===0){
       const p=pos(e);
-      drag={px:p.px,py:p.py,t0:_eqView.t0,t1:_eqView.t1,
-            rlo:_eqView.rlo,rhi:_eqView.rhi};
+      drag={px:p.px,py:p.py,t0:st.view.t0,t1:st.view.t1,
+            rlo:st.view.rlo,rhi:st.view.rhi};
       cv.style.cursor="grabbing";
     }
   });
@@ -523,7 +527,7 @@ function drawEquity(eq){
     if(pinch&&pointers.size>=2){        // pinch = zoom both axes, centered
       const [a,b]=[...pointers.values()];   // on the fingers' midpoint
       const d=Math.hypot(a.px-b.px,a.py-b.py)||1;
-      const P=pinch,V=_eqView;
+      const P=pinch,V=st.view;
       const k=Math.min(10,Math.max(0.1,P.d0/d));
       const mx=(a.px+b.px)/2,my=(a.py+b.py)/2;
       const tc=P.t0+((mx-PL)/(cv.width-PR))*(P.t1-P.t0);
@@ -534,7 +538,7 @@ function drawEquity(eq){
       afterMove();return;
     }
     if(drag){                           // pan: the curve follows the cursor
-      const p=pos(e),V=_eqView;
+      const p=pos(e),V=st.view;
       const dt=(p.px-drag.px)/(cv.width-PR)*(drag.t1-drag.t0);
       V.t0=drag.t0-dt;V.t1=drag.t1-dt;
       const dv=(drag.py-p.py)/(cv.height-PT-PB)*(drag.rhi-drag.rlo);
@@ -542,7 +546,7 @@ function drawEquity(eq){
       V.yAuto=false;
       afterMove();return;
     }
-    _eqHover=pos(e);queue();            // idle: crosshair readout
+    st.hover=pos(e);queue();            // idle: crosshair readout
   });
   const end=e=>{
     pointers.delete(e.pointerId);
@@ -552,12 +556,27 @@ function drawEquity(eq){
   cv.addEventListener("pointerup",end);
   cv.addEventListener("pointercancel",end);
   cv.addEventListener("pointerleave",()=>{
-    if(!drag&&!pinch){_eqHover=null;redraw();}});
+    if(!drag&&!pinch){st.hover=null;redraw();}});
   cv.addEventListener("dblclick",()=>{    // reset to the full history
-    _eqView.t0=null;_eqView.t1=null;_eqView.yAuto=true;_eqView.follow=true;
-    _eqHover=null;redraw();
+    st.view.t0=null;st.view.t1=null;st.view.yAuto=true;st.view.follow=true;
+    st.hover=null;redraw();
   });
-})();
+}
+
+/* One factory, two charts: identical engine, independent zoom state. */
+function makeChart(canvasId, cfg){
+  const cv=document.getElementById(canvasId);
+  if(!cv) return null;
+  cfg=Object.assign({legendId:null,colors:{}},cfg||{});
+  const st={view:{t0:null,t1:null,rlo:null,rhi:null,yAuto:true,follow:true},
+            ext:{T0:0,T1:0,lo:0,hi:1},   // full-data extents (zoom clamps)
+            last:null,hover:null,raf:0};
+  wireEquity(cv,st,cfg);
+  return {cv,st,cfg,draw(eq){st.last=eq;paintEquity(cv,eq,st,cfg);}};
+}
+const booksChart=makeChart("daxchart",{legendId:"eqlegend"});
+window._eqView=booksChart?booksChart.st.view:null;   // debugging / tests
+
 
 async function tick(){
  try{
@@ -599,8 +618,9 @@ async function tick(){
     ` (${fmt(s.heartbeat.dax_change_pct)}%)<br>`+
     `ret21 ${fmt(m.dax_ret21)}% · target alloc ${fmt(m.target_allocation)}%`+
     ` · vix-eq ${fmt(m.vix_equiv)}<br>`+
-    `configured: ${(s.configured_books||[]).map(n=>BOOK_SHORT[n]||n).join(", ")}`;
+    `configured: ${(s.configured_books||[]).join(", ")}`;
 
+  /* ---- sectors ---- */
   const sec=(s.sectors||[]).map(x=>{
     const cls=(x.class||"").toUpperCase();
     const c=cls==="STRONG"?"ok":cls==="WEAK"?"bad":"warn";
@@ -649,8 +669,8 @@ async function tick(){
       `<td>${t.score==null?"–":t.score.toFixed(1)}</td>`+
       `<td>${fmt(t.shares)}</td><td>€${fmt(t.price)}</td>`+
       `<td class="${(t.pnl||0)>=0?"ok":"bad"}">${(t.pnl>=0?"+":"−")}€${fmt(Math.abs(t.pnl))}</td></tr>`).join("");
-	return `<h2>🤖 ${dn} PORTFOLIO`+
-      (b.target_weight?` <span class="small">· target ${Math.round(b.target_weight*100)}%</span>`:"")+
+    return `<h2>🤖 ${dn} PORTFOLIO`+
+      (b.target_weight?` <span class="small">· target ${Math.round(b.target_weight*100)}% · ${b.name}</span>`:"")+
       `</h2><div class="tile">`+
       `<div class="name">since ${inc} · started from €${fmt(b.inception_capital)} `+
       `current value €${fmt(b.value)} · cash €${fmt(b.cash)} · deployed ${fmt(b.deployment_pct)}%`+
@@ -658,6 +678,10 @@ async function tick(){
       `<span class="${perfClass(ret)}">${fmt(ret)}%</span></span>`+
       ` · DAX since inception `+
       `<span class="${perfClass(daxp)}">${fmt(daxp)}%</span></div>`+
+      `<br>drawdown from peak <span class="${ddCls}">${fmt(b.drawdown_pct)}%</span>`+
+      ` <span class="small">(limit ${fmt(lim)}%`+
+      (b.hist_max_dd_pct!=null?` · hist max ${fmt(b.hist_max_dd_pct)}%`:"")+
+      `)</span>`+
       `<table><tr><th>ticker</th><th class="name">company</th>`+
       `<th class="name">sector</th><th>lot</th><th>since</th><th>shares</th>`+
       `<th>entry</th><th>cur</th><th>score</th><th>day</th>`+
@@ -684,23 +708,12 @@ async function tick(){
    `<tr><th>ticker</th><th class="name">company</th><th class="name">sector</th>`+
    `<th>score</th><th>dist200</th><th>rsi</th><th>63d%</th>`+
    `<th>rank63</th><th>zone</th></tr>${t10}`;
-  drawEquity(await loadEquity());
+
+  if(booksChart) booksChart.draw(await loadEquity());
  }catch(e){
   const H=document.getElementById("heart");
   H.textContent="● NO DATA"; H.style.color="#f66";
  }
 }
 tick();setInterval(tick,30000);
-/* ---- visitor counter (Abacus; owner excluded via localStorage flag) ---- */
-(async()=>{
-  const el=document.getElementById("visits");
-  if(!el) return;
-  const isOwner=!!localStorage.getItem("owner");
-  try{
-    const verb=isOwner?"get":"hit";        // hit increments, get only reads
-    const r=await fetch("https://abacus.jasoncameron.dev/"+verb+"/ankarle-xetra/visits");
-    const j=await r.json();
-    el.textContent=j.value;
-  }catch(e){el.textContent="–";}
-})();
 </script></body></html>
