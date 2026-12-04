@@ -39,7 +39,7 @@ a{color:#9fd;text-decoration:none}a:hover{text-decoration:underline}
 .wcrash.cur{color:#f66;border:3px solid #f66;font-weight:700;font-size:14px}
 </style></head><body>
 
-<h1>XETRA AUTOTRADER <span class="version">v1.0</span></h1>
+<h1>XETRA AUTOTRADER <span class="version">v1.1</span></h1>
 <div class="tagline">Auto-Trader XETRA · public view · Not investment advice, no liability assumed. Past performance is not indicative of future results. Trading involves risk of loss.</div>
 <div class="tagline">All trades are <b>virtual trades</b> — no real orders are placed. They are executed on real intraday XETRA market data, 15 minutes delayed, and include realistic commissions, slippage and interest — so results are equivalent to what real trades would have achieved.</div>
 
@@ -74,7 +74,7 @@ a{color:#9fd;text-decoration:none}a:hover{text-decoration:underline}
       <b style="color:#9fd">vix-eq</b> — annualized 21-day DAX volatility (VIX-style; higher = more nervous market)<br>
       <b style="color:#9fd">DAX (source)</b> — index level and day change; the bracketed source is intraday or daily close<br>
       <b style="color:#9fd">MOM / BPP</b> — the two strategy books (momentum / bear-protector); as Top-10 zones: which book's entry gate the candidate fits<br>
-      <b style="color:#9fd">zone</b> — which book's entry gate the candidate currently fits: BPP = 2–9% above its 200-day average (bear-protector band), MOM = >9% (momentum territory), − = below 2%, fits neither<br>
+      <b style="color:#9fd">zone</b> — which book's entry gate the candidate currently fits<br>
       <b style="color:#9fd">num</b> — number of stocks in the sector (sector table)<br>
       <b style="color:#9fd">RS7d / RS30d</b> — sector's relative strength vs the DAX: sector return minus DAX return, 7d and 30d windows (%)<br>
       <b style="color:#9fd">score</b> — weighted momentum score, 0–100 (sectors: sector average; Top-10: composite technical score of the stock)<br>
@@ -82,6 +82,8 @@ a{color:#9fd;text-decoration:none}a:hover{text-decoration:underline}
       <b style="color:#9fd">rsi</b> — Relative Strength Index (14d), 0–100; >70 overbought, <30 oversold<br>
       <b style="color:#9fd">63d% / rank63</b> — 63-trading-day return and its rank among the universe<br>
       <b style="color:#9fd">entry / cur / stop</b> — purchase price, current price, stop-loss trigger (€)<br>
+      <b style="color:#9fd">score (portfolio)</b> — the held stock's composite technical score right now (0–100)<br>
+      <b style="color:#9fd">day</b> — the position's gain/loss since the previous day's close (%, green = up / red = down; lots bought today measure from their entry)<br>
       <b style="color:#9fd">stop dist</b> — distance from current price down to the stop-loss (%)<br>
       <b style="color:#9fd">weight</b> — the lot's share of the book's total value (%)<br>
       <b style="color:#9fd">pnl</b> — realized profit/loss of the trade (€, net of commission)<br>
@@ -725,4 +727,16 @@ async function tick(){
  }
 }
 tick();setInterval(tick,30000);
+/* ---- visitor counter (Abacus; owner excluded via localStorage flag) ---- */
+(async()=>{
+  const el=document.getElementById("visits");
+  if(!el) return;
+  const isOwner=!!localStorage.getItem("owner");
+  try{
+    const verb=isOwner?"get":"hit";        // hit increments, get only reads
+    const r=await fetch("https://abacus.jasoncameron.dev/"+verb+"/ankarle-xetra/visits");
+    const j=await r.json();
+    el.textContent=j.value;
+  }catch(e){el.textContent="–";}
+})();
 </script></body></html>
