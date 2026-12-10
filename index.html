@@ -128,7 +128,7 @@ function phaseColor(p){return /MARKUP|SETTLE_UP|PEAK/.test(p||"")?"#7d5":
   /MARKDOWN|SETTLE_DOWN|CRASH/.test(p||"")?"#f66":"#fc5";}
 function perfClass(p){return p==null?"":p>=0?"ok":"bad";}
 const dname=(b,n)=>(b&&b.display_name)||n;
-const BOOK_SHORT={"MOM3":"MOM","BPM_Floor_Pyr":"BPP","ADA3":"ADA","BPM_Wide_Ladder":"BWL","PORT_A2WL":"A2WL","PORT_M3WL":"M3WL","PORT_TRI":"TRI"};
+const BOOK_SHORT={"MOM3":"MOM","BPM_Floor_Pyr":"BPP","ADA","BPM_Wide_Ladder":"BWL","PORT_A1WL":"A1WL","PORT_M3WL":"M3WL","PORT_TRI":"TRI"};
 const pdate=(iso)=>!iso?"–":new Date(iso).toLocaleString("de-DE",
   {timeZone:"Europe/Berlin",year:"2-digit",month:"2-digit",day:"2-digit",
    hour:"2-digit",minute:"2-digit"});
@@ -681,7 +681,7 @@ async function tick(){
       `<td>${fmt(t.shares)}</td><td>€${fmt(t.price)}</td>`+
       `<td class="${(t.pnl||0)>=0?"ok":"bad"}">${(t.pnl>=0?"+":"−")}€${fmt(Math.abs(t.pnl))}</td></tr>`).join("");
     return `<h2>🤖 ${dn} PORTFOLIO`+
-      (b.target_weight?` <span class="small">· target ${Math.round(b.target_weight*100)}% · ${b.name}</span>`:"")+
+/*      (b.target_weight?` <span class="small">· target ${Math.round(b.target_weight*100)}% · ${b.name}</span>`:"")+ */
       `</h2><div class="tile">`+
       `<div class="name">since ${inc} · started from €${fmt(b.inception_capital)} `+
       `current value €${fmt(b.value)} · cash €${fmt(b.cash)} · deployed ${fmt(b.deployment_pct)}%`+
