@@ -39,7 +39,7 @@ a{color:#9fd;text-decoration:none}a:hover{text-decoration:underline}
 .wcrash.cur{color:#f66;border:3px solid #f66;font-weight:700;font-size:14px}
 </style></head><body>
 
-<h1>XETRA AUTOTRADER <span class="version">v1.1</span></h1>
+<h1>XETRA AUTOTRADER <span class="version">v1.2</span></h1>
 <div class="tagline">Auto-Trader XETRA · public view · Not investment advice, no liability assumed. Past performance is not indicative of future results. Trading involves risk of loss.</div>
 <div class="tagline">All trades are <b>virtual trades</b> — no real orders are placed. They are executed on real intraday XETRA market data, 15 minutes delayed, and include realistic commissions, slippage and interest — so results are equivalent to what real trades would have achieved.</div>
 
@@ -681,7 +681,6 @@ async function tick(){
       `<td>${fmt(t.shares)}</td><td>€${fmt(t.price)}</td>`+
       `<td class="${(t.pnl||0)>=0?"ok":"bad"}">${(t.pnl>=0?"+":"−")}€${fmt(Math.abs(t.pnl))}</td></tr>`).join("");
     return `<h2>🤖 ${dn} PORTFOLIO`+
-/*      (b.target_weight?` <span class="small">· target ${Math.round(b.target_weight*100)}% · ${b.name}</span>`:"")+ */
       `</h2><div class="tile">`+
       `<div class="name">since ${inc} · started from €${fmt(b.inception_capital)} `+
       `current value €${fmt(b.value)} · cash €${fmt(b.cash)} · deployed ${fmt(b.deployment_pct)}%`+
