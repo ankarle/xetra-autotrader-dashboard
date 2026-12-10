@@ -681,7 +681,7 @@ async function tick(){
       `<td>${fmt(t.shares)}</td><td>€${fmt(t.price)}</td>`+
       `<td class="${(t.pnl||0)>=0?"ok":"bad"}">${(t.pnl>=0?"+":"−")}€${fmt(Math.abs(t.pnl))}</td></tr>`).join("");
     return `<h2>🤖 ${dn} PORTFOLIO`+
-/*      (b.target_weight?` <span class="small">· target ${Math.round(b.target_weight*100)}% · ${b.name}</span>`:"")+ */
+      (b.target_weight?` <span class="small">· target ${Math.round(b.target_weight*100)}% · ${b.name}</span>`:"")+
       `</h2><div class="tile">`+
       `<div class="name">since ${inc} · started from €${fmt(b.inception_capital)} `+
       `current value €${fmt(b.value)} · cash €${fmt(b.cash)} · deployed ${fmt(b.deployment_pct)}%`+
