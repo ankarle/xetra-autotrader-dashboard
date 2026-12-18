@@ -27,6 +27,7 @@ input{background:#222;color:#ddd;border:1px solid #444;border-radius:4px;padding
 td.small,td.xs,th.small,th.xs{color:#ddd}
 a{color:#9fd;text-decoration:none}a:hover{text-decoration:underline}
 .perf{margin-left:12px}
+.tk{max-width:10ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* ---- phase wheel: market-cycle octagon, CRASH override in the center ---- */
 #wheel{position:relative;width:360px;height:320px;margin:4px auto}
 .wnode{position:absolute;width:100px;text-align:center;font-size:11px;
@@ -82,6 +83,7 @@ a{color:#9fd;text-decoration:none}a:hover{text-decoration:underline}
       <b style="color:#9fd">rsi</b> — Relative Strength Index (14d), 0–100; >70 overbought, <30 oversold<br>
       <b style="color:#9fd">63d% / rank63</b> — 63-trading-day return and its rank among the universe<br>
       <b style="color:#9fd">entry / cur / stop</b> — purchase price, current price, stop-loss trigger (€)<br>
+      <b style="color:#9fd">net</b> — expected net return of the lot if sold now at the current price (%), including buy + sell fees and slippage (the engine’s cost model) — always negative right after a purchase<br>
       <b style="color:#9fd">score (portfolio)</b> — the held stock's composite technical score right now (0–100)<br>
       <b style="color:#9fd">day</b> — the position's gain/loss since the previous day's close (%, green = up / red = down; lots bought today measure from their entry)<br>
       <b style="color:#9fd">stop dist</b> — distance from current price down to the stop-loss (%)<br>
@@ -207,6 +209,35 @@ async function loadEquity(){
     const j=await(await fetch("equity_history.json?"+Date.now())).json();
     _eqCache.ts=Date.now();_eqCache.data=j;return j;
   }catch(e){return null;}
+}
+
+/* ---- shared lots table (2026-12-18): the PUBLIC books and the
+   PRIVATE live books render the SAME columns. net = expected net
+   return if the lot were sold now at cur, including buy + sell fees
+   and slippage (engine cost model) - always negative right after a
+   purchase. Ticker capped at 10ch (ellipsis, full name in the
+   tooltip); the lot column is the bare number. ---- */
+function lotsTableHtml(lots){
+  const rows=(lots||[]).map(l=>`<tr>`+
+    `<td class="tk" title="${esc(l.ticker)}">${esc(l.ticker)}</td>`+
+    `<td class="name">${l.company||""}</td>`+
+    `<td class="name xs">${l.sector||""}</td>`+
+    `<td>${l.lot}</td>`+
+    `<td class="xs">${pdate(l.purchase)}</td>`+
+    `<td>${l.shares}</td><td>€${fmt(l.entry)}</td><td>€${fmt(l.current)}</td>`+
+    `<td class="${(l.net_pct||0)>=0?"ok":"bad"}">${l.net_pct==null?"–":
+      ((l.net_pct>=0?"+":"−")+Math.abs(l.net_pct).toFixed(2)+"%")}</td>`+
+    `<td>${l.score==null?"–":(+l.score).toFixed(1)}</td>`+
+    `<td class="${(l.day_pct||0)>=0?"ok":"bad"}">${l.day_pct==null?"–":
+      ((l.day_pct>=0?"+":"−")+Math.abs(l.day_pct).toFixed(2)+"%")}</td>`+
+    `<td>€${fmt(l.stop)}</td><td>${fmt(l.stop_dist_pct)}%</td>`+
+    `<td>${fmt(l.weight_pct)}%</td></tr>`).join("");
+  return `<table><tr><th>ticker</th><th class="name">company</th>`+
+    `<th class="name">sector</th><th style="width:5ch">lot</th>`+
+    `<th>since</th><th>shares</th>`+
+    `<th>entry</th><th>cur</th><th>net</th><th>score</th><th>day</th>`+
+    `<th>stop</th><th>stop dist</th><th>weight</th></tr>`+
+    (rows||`<tr><td colspan="14" class="xs">no positions</td></tr>`)+`</table>`;
 }
 
 const SERIES_COLORS={
@@ -661,18 +692,6 @@ async function tick(){
     const ret=b.return_since_inception_pct;
     const daxp=b.dax_perf_since_inception_pct;
     const inc=b.inception_date||"?";
-    const lots=(b.lots||[]).map(l=>`<tr>`+
-      `<td>${l.ticker}</td>`+
-      `<td class="name">${l.company||""}</td>`+
-      `<td class="name xs">${l.sector||""}</td>`+
-      `<td>#${l.lot}</td>`+
-      `<td class="xs">${pdate(l.purchase)}</td>`+
-      `<td>${l.shares}</td><td>€${fmt(l.entry)}</td><td>€${fmt(l.current)}</td>`+
-      `<td>${l.score==null?"–":(+l.score).toFixed(1)}</td>`+
-      `<td class="${(l.day_pct||0)>=0?"ok":"bad"}">${l.day_pct==null?"–":
-        ((l.day_pct>=0?"+":"−")+Math.abs(l.day_pct).toFixed(2)+"%")}</td>`+
-      `<td>€${fmt(l.stop)}</td><td>${fmt(l.stop_dist_pct)}%</td>`+
-      `<td>${fmt(l.weight_pct)}%</td></tr>`).join("");
     const tr=(b.recent_trades||[]).map(t=>`<tr>`+
       `<td>${t.ts}</td><td>${t.action}</td><td>${t.ticker}</td>`+
       `<td class="name small">${t.company||""}</td>`+
@@ -692,10 +711,7 @@ async function tick(){
       ` <span class="small">(limit ${fmt(lim)}%`+
       (b.hist_max_dd_pct!=null?` · hist max ${fmt(b.hist_max_dd_pct)}%`:"")+
       `)</span>`+
-      `<table><tr><th>ticker</th><th class="name">company</th>`+
-      `<th class="name">sector</th><th>lot</th><th>since</th><th>shares</th>`+
-      `<th>entry</th><th>cur</th><th>score</th><th>day</th>`+
-      `<th>stop</th><th>stop dist</th><th>weight</th></tr>${lots}</table>`+
+      lotsTableHtml(b.lots)+
       (tr?`<div class="small" style="margin-top:6px">recent trades:</div>`+
         `<table><tr><th>timestamp (CET)</th><th>trade</th><th>ticker</th><th class="name">company</th>`+
         `<th class="name">sector</th><th>score</th><th>sh</th><th>price</th><th>pnl</th></tr>${tr}</table>`:"")+
