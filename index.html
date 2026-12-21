@@ -40,7 +40,7 @@ a{color:#9fd;text-decoration:none}a:hover{text-decoration:underline}
 .wcrash.cur{color:#f66;border:3px solid #f66;font-weight:700;font-size:14px}
 </style></head><body>
 
-<h1>XETRA AUTOTRADER <span class="version">v1.2</span></h1>
+<h1>XETRA AUTOTRADER <span class="version">v1.3</span></h1>
 <div class="tagline">Auto-Trader XETRA · public view · Not investment advice, no liability assumed. Past performance is not indicative of future results. Trading involves risk of loss.</div>
 <div class="tagline">All trades are <b>virtual trades</b> — no real orders are placed. They are executed on real intraday XETRA market data, 15 minutes delayed, and include realistic commissions, slippage and interest — so results are equivalent to what real trades would have achieved.</div>
 
@@ -74,6 +74,7 @@ a{color:#9fd;text-decoration:none}a:hover{text-decoration:underline}
       <b style="color:#9fd">target alloc</b> — equity share suggested for the current market phase (%, guidance only)<br>
       <b style="color:#9fd">vix-eq</b> — annualized 21-day DAX volatility (VIX-style; higher = more nervous market)<br>
       <b style="color:#9fd">DAX (source)</b> — index level and day change; the bracketed source is intraday or daily close<br>
+      <b style="color:#9fd">DAX benchmark</b> — the DAX curve of the inception chart is scaled to start at the portfolio's first observed value (already net of the commissions paid by then)<br>
       <b style="color:#9fd">MOM / BPP</b> — the two strategy books (momentum / bear-protector); as Top-10 zones: which book's entry gate the candidate fits<br>
       <b style="color:#9fd">zone</b> — which book's entry gate the candidate currently fits<br>
       <b style="color:#9fd">num</b> — number of stocks in the sector (sector table)<br>
@@ -88,7 +89,9 @@ a{color:#9fd;text-decoration:none}a:hover{text-decoration:underline}
       <b style="color:#9fd">day</b> — the position's gain/loss since the previous day's close (%, green = up / red = down; lots bought today measure from their entry)<br>
       <b style="color:#9fd">stop dist</b> — distance from current price down to the stop-loss (%)<br>
       <b style="color:#9fd">weight</b> — the lot's share of the book's total value (%)<br>
-      <b style="color:#9fd">pnl</b> — realized profit/loss of the trade (€, net of commission)<br>
+      <b style="color:#9fd">comm.</b> — commission paid on the trade (€)<br>
+      <b style="color:#9fd">realized</b> — realized profit/loss of the trade (€, net of commission)<br>
+      <b style="color:#9fd">status</b> — execution status of the trade (ok = filled)<br>
       <b style="color:#9fd">lot</b> — purchase block number within the position (pyramiding = multiple lots)<br>
     </div>
   </div>
@@ -100,7 +103,7 @@ a{color:#9fd;text-decoration:none}a:hover{text-decoration:underline}
 <h2>Top 20 by score</h2>
 <div class="tile"><table id="top10"></table></div>
 
-<h2>Portfolio value since inception <span class="small">· books + DAX (indexed to €10k)</span></h2>
+<h2>Portfolio value since inception <span class="small">· books + DAX (DAX scaled to the books' first value)</span></h2>
 <div class="tile">
   <canvas id="daxchart" width="1920" height="512" style="width:100%;max-width:1920px;height:auto;display:block"></canvas>
   <div class="xs" id="eqlegend" style="margin-top:2px"></div>
@@ -265,6 +268,38 @@ function paintEquity(cv, eq, st, cfg){
   for(const [name,pts] of Object.entries(eq.series||{}))
     series.push({name:name,pts:pts.slice(),color:null});
   series.push({name:"DAX",pts:dax.map(p=>[p[0],p[1]]),color:"#889"});
+  /* ---- 2026-12-22: ONE benchmark rule in BOTH charts — the DAX curve
+     is rescaled to start exactly where the chart's own portfolio curves
+     start (their first observed value: the books' first daily mark is
+     already NET of the initial deployment's commissions, the live
+     curve's first point is the account's first observed NAV). Before,
+     the books' chart anchored DAX at a clean €10,000 while the live
+     chart anchored it at the live inception NAV — so the same DAX
+     seemed to start at 10.000€ in one chart and 9.833€ in the other.
+     Both charts now run this single rule: identical computation. */
+  (function rescaleDax(){
+    const daxS=series.find(s=>s.name==="DAX");
+    if(!daxS) return;
+    daxS.pts=daxS.pts.filter(p=>!isNaN(Date.parse(p[0])));
+    if(!daxS.pts.length) return;
+    let t0=null;
+    series.forEach(s=>{
+      if(s.name==="DAX"||!s.pts.length) return;
+      const t=Date.parse(s.pts[0][0]);
+      if(!isNaN(t)&&(t0==null||t<t0)) t0=t;});
+    if(t0==null) return;
+    let sum=0,n=0;                       // curves starting at the chart's
+    series.forEach(s=>{                  // inception day define the anchor
+      if(s.name==="DAX"||!s.pts.length) return;
+      const t=Date.parse(s.pts[0][0]);
+      if(isNaN(t)||Math.abs(t-t0)>43200000) return;
+      const v=+s.pts[0][1];
+      if(isFinite(v)){sum+=v;n++;}});
+    if(!n||!sum) return;
+    const anchor=sum/n,d0=+daxS.pts[0][1];
+    if(!isFinite(d0)||!d0||Math.abs(anchor/d0-1)<1e-9) return;
+    daxS.pts=daxS.pts.map(p=>[p[0],+(p[1]*anchor/d0).toFixed(2)]);
+  })();
   /* one DISTINCT colour per curve: the two original books keep their
      historical hue (MOM3 cyan, BPP amber) so long-time readers are not
      re-trained; the newly promoted books + blend portfolios get their
@@ -692,13 +727,22 @@ async function tick(){
     const ret=b.return_since_inception_pct;
     const daxp=b.dax_perf_since_inception_pct;
     const inc=b.inception_date||"?";
-    const tr=(b.recent_trades||[]).map(t=>`<tr>`+
+    /* 2026-12-22: UNIFIED TRADE TABLES — same columns as the private
+       page's tables (comm. + status added; pnl renamed realized);
+       the reason column never leaves the private JSON. The
+       realized/pnl fallback keeps the table working with a
+       pre-2026-12-22 writer. */
+    const tr=(b.recent_trades||[]).map(t=>{
+      const r=(t.realized!=null)?t.realized:t.pnl;
+      return `<tr>`+
       `<td>${t.ts}</td><td>${t.action}</td><td>${t.ticker}</td>`+
       `<td class="name small">${t.company||""}</td>`+
       `<td class="name small">${t.sector||""}</td>`+
       `<td>${t.score==null?"–":t.score.toFixed(1)}</td>`+
       `<td>${fmt(t.shares)}</td><td>€${fmt(t.price)}</td>`+
-      `<td class="${(t.pnl||0)>=0?"ok":"bad"}">${(t.pnl>=0?"+":"−")}€${fmt(Math.abs(t.pnl))}</td></tr>`).join("");
+      `<td>${t.commission==null?"–":"€"+fmt(t.commission)}</td>`+
+      `<td class="${(r||0)>=0?"ok":"bad"}">${r==null?"–":(r>=0?"+":"−")+"€"+fmt(Math.abs(r))}</td>`+
+      `<td class="xs">${esc(t.status||"")}</td></tr>`;}).join("");
     return `<h2>🤖 ${dn} PORTFOLIO`+
       `</h2><div class="tile">`+
       `<div class="name">since ${inc} · started from €${fmt(b.inception_capital)} `+
@@ -714,7 +758,7 @@ async function tick(){
       lotsTableHtml(b.lots)+
       (tr?`<div class="small" style="margin-top:6px">recent trades:</div>`+
         `<table><tr><th>timestamp (CET)</th><th>trade</th><th>ticker</th><th class="name">company</th>`+
-        `<th class="name">sector</th><th>score</th><th>sh</th><th>price</th><th>pnl</th></tr>${tr}</table>`:"")+
+        `<th class="name">sector</th><th>score</th><th>sh</th><th>price</th><th>comm.</th><th>realized</th><th>status</th></tr>${tr}</table>`:"")+
       `</div>`;
   }).join("");
 
