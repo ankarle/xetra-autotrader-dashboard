@@ -25,6 +25,16 @@ input{background:#222;color:#ddd;border:1px solid #444;border-radius:4px;padding
 .xs{font-size:11px;color:#ddd}
 /* secondary text: same white as data cells, size-only (was grey #777 — 'name small'/'name xs' class chains made sector/company hard to read) */
 td.small,td.xs,th.small,th.xs{color:#ddd}
+/* v1.5 (operator request): the books' 'recent trades' tables use a
+   FIXED column grid (table-layout:fixed + shared <colgroup>), same
+   rules as the private page. Auto-layout sized each table's columns
+   from its own content, so different books produced different column
+   widths; the fixed grid makes them identical across all books — and
+   the shared columns keep the private page's widths, so both pages
+   line up (public has no 'reason' column — reasons never leave the
+   private JSON — so its grid redistributes that 15% automatically). */
+.tt{table-layout:fixed}
+.tt td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 a{color:#9fd;text-decoration:none}a:hover{text-decoration:underline}
 .perf{margin-left:12px}
 .tk{max-width:10ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -40,7 +50,7 @@ a{color:#9fd;text-decoration:none}a:hover{text-decoration:underline}
 .wcrash.cur{color:#f66;border:3px solid #f66;font-weight:700;font-size:14px}
 </style></head><body>
 
-<h1>XETRA AUTOTRADER <span class="version">v1.4</span></h1>
+<h1>XETRA AUTOTRADER <span class="version">v1.5</span></h1>
 <div class="tagline">Auto-Trader XETRA · public view · Not investment advice, no liability assumed. Past performance is not indicative of future results. Trading involves risk of loss.</div>
 <div class="tagline">All trades are <b>virtual trades</b> — no real orders are placed. They are executed on real intraday XETRA market data, 15 minutes delayed, and include realistic commissions, slippage and interest — so results are equivalent to what real trades would have achieved.</div>
 
@@ -135,6 +145,43 @@ function phaseColor(p){return /MARKUP|SETTLE_UP|PEAK/.test(p||"")?"#7d5":
   /MARKDOWN|SETTLE_DOWN|CRASH/.test(p||"")?"#f66":"#fc5";}
 function perfClass(p){return p==null?"":p>=0?"ok":"bad";}
 const dname=(b,n)=>(b&&b.display_name)||n;
+/* ---------- v1.5: the shared trade-table grid (same as private.html,
+   minus the 'reason' column which never leaves the private JSON).
+   One <colgroup> + one header + one row renderer for EVERY book's
+   'recent trades' table, with table-layout:fixed — identical column
+   boundaries in every book, whatever each table's own content is.
+   The widths mirror private.html's first 11 columns; the missing
+   reason column's 15% is distributed by the browser over the grid. */
+const TT_COLGROUP=`<colgroup>`+
+  `<col style="width:11.5%">`+   /* timestamp (CET) */
+  `<col style="width:4.5%">`+   /* trade (BUY/SELL) */
+  `<col style="width:5%">`+     /* ticker */
+  `<col style="width:15.5%">`+  /* company */
+  `<col style="width:11.5%">`+  /* sector */
+  `<col style="width:4.5%">`+   /* score */
+  `<col style="width:5%">`+     /* sh */
+  `<col style="width:7%">`+     /* price */
+  `<col style="width:6.5%">`+  /* comm. */
+  `<col style="width:7.5%">`+   /* realized */
+  `<col style="width:6.5%">`+  /* status */
+  `</colgroup>`;
+const TT_HEAD=`<tr><th>timestamp (CET)</th><th>trade</th><th>ticker</th><th class="name">company</th>`+
+  `<th class="name">sector</th><th>score</th><th>sh</th><th>price</th><th>comm.</th><th>realized</th><th>status</th></tr>`;
+function ttRowsHtml(rows){
+  return (rows||[]).map(t=>{
+    const r=(t.realized!=null)?t.realized:(t.pnl!=null?t.pnl:t.realized_pnl);
+    return `<tr>`+
+      `<td title="${esc(t.ts)}">${esc(t.ts)}</td>`+
+      `<td>${esc(t.action)}</td><td>${esc(t.ticker)}</td>`+
+      `<td class="name small" title="${esc(t.company||"")}">${esc(t.company||"")}</td>`+
+      `<td class="name small" title="${esc(t.sector||"")}">${esc(t.sector||"")}</td>`+
+      `<td>${t.score==null?"–":t.score.toFixed(1)}</td>`+
+      `<td>${fmt(t.shares)}</td><td>${eur(t.price)}</td>`+
+      `<td>${t.commission==null?"–":eur(t.commission)}</td>`+
+      `<td class="${(r||0)>=0?"ok":"bad"}">${r==null?"–":(r>=0?"+":"−")+eur(Math.abs(r))}</td>`+
+      `<td class="xs" title="${esc(t.status||"")}">${esc(t.status||"")}</td></tr>`;
+  }).join("");
+}
 const BOOK_SHORT={"MOM3":"MOM","BPM_Floor_Pyr":"BPP","ADA":"ADA","BPM_Wide_Ladder":"BWL","PORT_A1WL":"A1WL","PORT_M3WL":"M3WL","PORT_TRI":"TRI"};
 const pdate=(iso)=>!iso?"–":new Date(iso).toLocaleString("de-DE",
   {timeZone:"Europe/Berlin",year:"2-digit",month:"2-digit",day:"2-digit",
@@ -729,22 +776,10 @@ async function tick(){
     const ret=b.return_since_inception_pct;
     const daxp=b.dax_perf_since_inception_pct;
     const inc=b.inception_date||"?";
-    /* 2026-12-22 v1.4: identical row code to the private page's trade
-       tables (comm. + status added; pnl renamed realized; eur() = always
-       two decimals); the reason column never leaves the private JSON.
-       The realized/pnl fallback keeps the table working with a
-       pre-2026-12-22 writer. */
-    const tr=(b.recent_trades||[]).map(t=>{
-      const r=(t.realized!=null)?t.realized:(t.pnl!=null?t.pnl:t.realized_pnl);
-      return `<tr>`+
-      `<td>${t.ts}</td><td>${t.action}</td><td>${t.ticker}</td>`+
-      `<td class="name small">${t.company||""}</td>`+
-      `<td class="name small">${t.sector||""}</td>`+
-      `<td>${t.score==null?"–":t.score.toFixed(1)}</td>`+
-      `<td>${fmt(t.shares)}</td><td>${eur(t.price)}</td>`+
-      `<td>${t.commission==null?"–":eur(t.commission)}</td>`+
-      `<td class="${(r||0)>=0?"ok":"bad"}">${r==null?"–":(r>=0?"+":"−")+eur(Math.abs(r))}</td>`+
-      `<td class="xs">${esc(t.status||"")}</td></tr>`;}).join("");
+    /* v1.5: the shared fixed grid (TT_COLGROUP/TT_HEAD/ttRowsHtml) —
+       same columns and formatting as the private page's trade tables,
+       minus 'reason'; identical column boundaries in every book. */
+    const tr=ttRowsHtml(b.recent_trades);
     return `<h2>🤖 ${dn} PORTFOLIO`+
       `</h2><div class="tile">`+
       `<div class="name">since ${inc} · started from €${fmt(b.inception_capital)} `+
@@ -759,8 +794,7 @@ async function tick(){
       `)</span>`+
       lotsTableHtml(b.lots)+
       (tr?`<div class="small" style="margin-top:6px">recent trades:</div>`+
-        `<table><tr><th>timestamp (CET)</th><th>trade</th><th>ticker</th><th class="name">company</th>`+
-        `<th class="name">sector</th><th>score</th><th>sh</th><th>price</th><th>comm.</th><th>realized</th><th>status</th></tr>${tr}</table>`:"")+
+        `<table class="tt">${TT_COLGROUP}${TT_HEAD}${tr}</table>`:"")+
       `</div>`;
   }).join("");
 
