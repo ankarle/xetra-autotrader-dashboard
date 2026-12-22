@@ -32,9 +32,15 @@ td.small,td.xs,th.small,th.xs{color:#ddd}
    widths; the fixed grid makes them identical across all books — and
    the shared columns keep the private page's widths, so both pages
    line up (public has no 'reason' column — reasons never leave the
-   private JSON — so its grid redistributes that 15% automatically). */
+   private JSON).
+   v1.7 (operator request 2026-12-23): the grid is now content-tight,
+   exactly like private.html — every fixed-format column gets a fixed
+   pixel width measured from the widest value the engine writes, the
+   cell padding is 6px instead of 8px, and 'company' (this page's only
+   variable-text column) carries no width so it absorbs the rest. */
 .tt{table-layout:fixed}
 .tt td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tt td,.tt th{padding-left:6px;padding-right:6px}
 a{color:#9fd;text-decoration:none}a:hover{text-decoration:underline}
 .perf{margin-left:12px}
 .tk{max-width:10ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -50,7 +56,7 @@ a{color:#9fd;text-decoration:none}a:hover{text-decoration:underline}
 .wcrash.cur{color:#f66;border:3px solid #f66;font-weight:700;font-size:14px}
 </style></head><body>
 
-<h1>XETRA AUTOTRADER <span class="version">v1.5</span></h1>
+<h1>XETRA AUTOTRADER <span class="version">v1.7</span></h1>
 <div class="tagline">Auto-Trader XETRA · public view · Not investment advice, no liability assumed. Past performance is not indicative of future results. Trading involves risk of loss.</div>
 <div class="tagline">All trades are <b>virtual trades</b> — no real orders are placed. They are executed on real intraday XETRA market data, 15 minutes delayed, and include realistic commissions, slippage and interest — so results are equivalent to what real trades would have achieved.</div>
 
@@ -145,25 +151,32 @@ function phaseColor(p){return /MARKUP|SETTLE_UP|PEAK/.test(p||"")?"#7d5":
   /MARKDOWN|SETTLE_DOWN|CRASH/.test(p||"")?"#f66":"#fc5";}
 function perfClass(p){return p==null?"":p>=0?"ok":"bad";}
 const dname=(b,n)=>(b&&b.display_name)||n;
-/* ---------- v1.5: the shared trade-table grid (same as private.html,
-   minus the 'reason' column which never leaves the private JSON).
+/* ---------- v1.5/v1.7: the shared trade-table grid (same as
+   private.html, minus the 'reason' column which never leaves the
+   private JSON).
    One <colgroup> + one header + one row renderer for EVERY book's
    'recent trades' table, with table-layout:fixed — identical column
    boundaries in every book, whatever each table's own content is.
-   The widths mirror private.html's first 11 columns; the missing
-   reason column's 15% is distributed by the browser over the grid. */
+   v1.7 width model (operator request: 'too much space between the
+   columns'): every fixed-format column (timestamp, trade, ticker,
+   sector, score, sh, price, comm., realized, status) gets the SAME
+   fixed pixel width as private.html — measured from the widest value
+   the engine really writes, so no column stretches on wide screens.
+   With no reason column on this page it is 'company' that carries no
+   width and therefore absorbs all remaining space: every company
+   name renders in full, nothing truncates. */
 const TT_COLGROUP=`<colgroup>`+
-  `<col style="width:11.5%">`+   /* timestamp (CET) */
-  `<col style="width:4.5%">`+   /* trade (BUY/SELL) */
-  `<col style="width:5%">`+     /* ticker */
-  `<col style="width:15.5%">`+  /* company */
-  `<col style="width:11.5%">`+  /* sector */
-  `<col style="width:4.5%">`+   /* score */
-  `<col style="width:5%">`+     /* sh */
-  `<col style="width:7%">`+     /* price */
-  `<col style="width:6.5%">`+  /* comm. */
-  `<col style="width:7.5%">`+   /* realized */
-  `<col style="width:6.5%">`+  /* status */
+  `<col style="width:180px">`+  /* timestamp (CET) — full ISO ts fits */
+  `<col style="width:48px">`+   /* trade (BUY/SELL) */
+  `<col style="width:74px">`+   /* ticker (≤7 chars, e.g. DHER.DE) */
+  `<col>`+                      /* company — absorbs the rest */
+  `<col style="width:124px">`+  /* sector — fits 'Telecommunications' */
+  `<col style="width:52px">`+   /* score */
+  `<col style="width:56px">`+   /* sh (shares) */
+  `<col style="width:74px">`+   /* price */
+  `<col style="width:64px">`+   /* comm. */
+  `<col style="width:96px">`+   /* realized (fits −€99.999,99) */
+  `<col style="width:60px">`+   /* status (ok / adopted / …) */
   `</colgroup>`;
 const TT_HEAD=`<tr><th>timestamp (CET)</th><th>trade</th><th>ticker</th><th class="name">company</th>`+
   `<th class="name">sector</th><th>score</th><th>sh</th><th>price</th><th>comm.</th><th>realized</th><th>status</th></tr>`;
