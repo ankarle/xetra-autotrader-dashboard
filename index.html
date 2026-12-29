@@ -36,11 +36,45 @@ td.small,td.xs,th.small,th.xs{color:#ddd}
    v1.7 (operator request 2026-12-23): the grid is now content-tight,
    exactly like private.html — every fixed-format column gets a fixed
    pixel width measured from the widest value the engine writes, the
-   cell padding is 6px instead of 8px, and 'company' (this page's only
-   variable-text column) carries no width so it absorbs the rest. */
+   cell padding is 6px instead of 8px.
+   v1.8 (operator request 2026-12-29): on this page (no 'reason'
+   column) the width-less absorbing column is now the LAST one
+   (status), not 'company' — with company absorbing, a long company
+   name sat left-aligned in a huge column and everything after it
+   hugged the right edge of its own fixed column, so a big dead gap
+   opened between the company name and the sector. Now company is a
+   fixed 216px (like the private page's share) and status carries no
+   width and is LEFT-aligned, so any leftover space lands at the
+   table's right edge where nothing follows — no interior dead space. */
 .tt{table-layout:fixed}
 .tt td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tt td,.tt th{padding-left:6px;padding-right:6px}
+.tt th:last-child,.tt td:last-child{text-align:left}
+/* ---- v1.8 MOBILE (operator request 2026-12-29: "the public is
+   difficult to visualize on smartphone") ----
+   One page, two layouts: >=760px = the classic desktop view; <760px =
+   the mobile view. Wide reference tables (sectors, Top 20, lots) keep
+   ALL their columns and become horizontally swipeable (.xscroll +
+   min-widths); the recent-trades tables switch to a 6-column mobile
+   subset (TT_M_* below) so they need no scrolling at all; the equity
+   chart re-renders readable at phone width (chartK scale, below). */
+.xscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.topband{display:flex;flex-wrap:wrap;gap:100px;align-items:flex-start}
+@media (max-width:759px){
+  body{margin:8px;font-size:12px}
+  h1{font-size:17px}
+  h2{font-size:14px;margin:14px 0 5px}
+  .tile{padding:8px}
+  .topband{gap:24px}
+  .tt{font-size:12px}
+  .tt td,.tt th{padding-left:4px;padding-right:4px}
+  .tt{min-width:314px}
+  #sectors{min-width:880px}
+  #top10{min-width:700px}
+  .lotswrap table{min-width:860px}
+  #wheel{transform:scale(.82);transform-origin:top center;
+         margin-bottom:-54px}
+}
 a{color:#9fd;text-decoration:none}a:hover{text-decoration:underline}
 .perf{margin-left:12px}
 .tk{max-width:10ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -56,14 +90,14 @@ a{color:#9fd;text-decoration:none}a:hover{text-decoration:underline}
 .wcrash.cur{color:#f66;border:3px solid #f66;font-weight:700;font-size:14px}
 </style></head><body>
 
-<h1>XETRA AUTOTRADER <span class="version">v1.7</span></h1>
+<h1>XETRA AUTOTRADER <span class="version">v1.8</span></h1>
 <div class="tagline">Auto-Trader XETRA · public view · Not investment advice, no liability assumed. Past performance is not indicative of future results. Trading involves risk of loss.</div>
 <div class="tagline">All trades are <b>virtual trades</b> — no real orders are placed. They are executed on real intraday XETRA market data, 15 minutes delayed, and include realistic commissions, slippage and interest — so results are equivalent to what real trades would have achieved.</div>
 
 <div class="tile"><span id="heart">…</span>
   <div id="hsub" class="small"></div></div>
 
-<div class="tile" style="display:flex;flex-wrap:wrap;gap:100px;align-items:flex-start">
+<div class="tile topband">
   <div>
     <div>
       <div class="caption">MARKET CYCLE (clockwise) · current phase in color</div>
@@ -114,10 +148,10 @@ a{color:#9fd;text-decoration:none}a:hover{text-decoration:underline}
 </div>
 
 <h2>Sector performance</h2>
-<div class="tile"><table id="sectors"></table></div>
+<div class="tile xscroll"><table id="sectors"></table></div>
 
 <h2>Top 20 by score</h2>
-<div class="tile"><table id="top10"></table></div>
+<div class="tile xscroll"><table id="top10"></table></div>
 
 <h2>Portfolio value since inception <span class="small">· books + DAX (DAX scaled to the books' first value)</span></h2>
 <div class="tile">
@@ -151,38 +185,64 @@ function phaseColor(p){return /MARKUP|SETTLE_UP|PEAK/.test(p||"")?"#7d5":
   /MARKDOWN|SETTLE_DOWN|CRASH/.test(p||"")?"#f66":"#fc5";}
 function perfClass(p){return p==null?"":p>=0?"ok":"bad";}
 const dname=(b,n)=>(b&&b.display_name)||n;
-/* ---------- v1.5/v1.7: the shared trade-table grid (same as
+/* ---------- v1.5/v1.7/v1.8: the shared trade-table grid (same as
    private.html, minus the 'reason' column which never leaves the
    private JSON).
    One <colgroup> + one header + one row renderer for EVERY book's
    'recent trades' table, with table-layout:fixed — identical column
    boundaries in every book, whatever each table's own content is.
-   v1.7 width model (operator request: 'too much space between the
-   columns'): every fixed-format column (timestamp, trade, ticker,
-   sector, score, sh, price, comm., realized, status) gets the SAME
-   fixed pixel width as private.html — measured from the widest value
-   the engine really writes, so no column stretches on wide screens.
-   With no reason column on this page it is 'company' that carries no
-   width and therefore absorbs all remaining space: every company
-   name renders in full, nothing truncates. */
+   v1.7 width model: every fixed-format column gets the SAME fixed
+   pixel width as private.html — measured from the widest value the
+   engine really writes, so no column stretches on wide screens.
+   v1.8: the width-less absorbing column is the LAST one (status,
+   left-aligned), not 'company' — company is a fixed 216px. The
+   leftover space now lands at the table's right edge, where nothing
+   follows, instead of opening a dead gap between the company name and
+   the sector (operator request 2026-12-29). */
 const TT_COLGROUP=`<colgroup>`+
   `<col style="width:180px">`+  /* timestamp (CET) — full ISO ts fits */
   `<col style="width:48px">`+   /* trade (BUY/SELL) */
   `<col style="width:74px">`+   /* ticker (≤7 chars, e.g. DHER.DE) */
-  `<col>`+                      /* company — absorbs the rest */
+  `<col style="width:216px">`+  /* company — fixed (names ellipsize,
+                                   full name in the title tooltip) */
   `<col style="width:124px">`+  /* sector — fits 'Telecommunications' */
   `<col style="width:52px">`+   /* score */
   `<col style="width:56px">`+   /* sh (shares) */
   `<col style="width:74px">`+   /* price */
   `<col style="width:64px">`+   /* comm. */
   `<col style="width:96px">`+   /* realized (fits −€99.999,99) */
-  `<col style="width:60px">`+   /* status (ok / adopted / …) */
+  `<col>`+                      /* status — absorbs the rest, left */
   `</colgroup>`;
 const TT_HEAD=`<tr><th>timestamp (CET)</th><th>trade</th><th>ticker</th><th class="name">company</th>`+
   `<th class="name">sector</th><th>score</th><th>sh</th><th>price</th><th>comm.</th><th>realized</th><th>status</th></tr>`;
-function ttRowsHtml(rows){
+/* v1.8 MOBILE trade grid: <=759px swaps the 11 fixed columns for this
+   6-column subset (the .tt CSS then sizes it for a phone). The full
+   timestamp keeps living in the title tooltip; the mobile tick()
+   re-renders on breakpoint change, so rotating the phone swaps the
+   grids live. */
+const TT_M_COLGROUP=`<colgroup>`+
+  `<col style="width:44px">`+   /* time (HH:MM) */
+  `<col style="width:42px">`+   /* trade (SELL must not ellipsize) */
+  `<col style="width:62px">`+   /* ticker */
+  `<col style="width:62px">`+   /* price */
+  `<col style="width:86px">`+   /* realized */
+  `<col>`+                      /* status — absorbs the rest, left */
+  `</colgroup>`;
+const TT_M_HEAD=`<tr><th>time</th><th>trade</th><th>ticker</th>`+
+  `<th>price</th><th>realized</th><th>status</th></tr>`;
+const MOBILE=window.matchMedia("(max-width:759px)");
+function ttRowsHtml(rows,mobile){
   return (rows||[]).map(t=>{
     const r=(t.realized!=null)?t.realized:(t.pnl!=null?t.pnl:t.realized_pnl);
+    if(mobile){
+      const ts=String(t.ts||"");
+      return `<tr>`+
+        `<td class="xs" title="${esc(ts)}">${esc(ts.slice(11,16)||ts)}</td>`+
+        `<td>${esc(t.action)}</td><td>${esc(t.ticker)}</td>`+
+        `<td>${eur(t.price)}</td>`+
+        `<td class="${(r||0)>=0?"ok":"bad"}">${r==null?"–":(r>=0?"+":"−")+eur(Math.abs(r))}</td>`+
+        `<td class="xs" title="${esc(t.status||"")}">${esc(t.status||"")}</td></tr>`;
+    }
     return `<tr>`+
       `<td title="${esc(t.ts)}">${esc(t.ts)}</td>`+
       `<td>${esc(t.action)}</td><td>${esc(t.ticker)}</td>`+
@@ -318,6 +378,29 @@ const SERIES_COLORS={
 const FALLBACK_COLS=["#64b5f6","#ff8a65","#9575cd","#aed581","#fff176",
   "#4db6ac","#e57373","#90a4ae","#a1887f","#80cbc4"];
 
+/* ---- v1.8: responsive chart geometry ---------------------------------
+   The canvas' backing store keeps its 1920px design width (all the code
+   below draws in design units). On a wide screen k=1 and every
+   offset/size is exactly what it has always been. On a NARROW screen
+   (canvas displayed under its design width) k = 1920/clientWidth > 1
+   scales the UI chrome — fonts, the EUR-label gutter, paddings, line
+   widths, marker radii — so it renders at its intended CSS size: a
+   10px axis label stays ~10 CSS px on a 380px phone instead of
+   shrinking to 2px. fitChart() also gives phones a taller aspect
+   (backing 1150 instead of 512) — ~0.60 of the width, a
+   finger-friendly ~230px tall chart. */
+function chartK(cv){
+  const w=cv.clientWidth||1920;
+  return Math.max(1,Math.min(5.5,1920/w));
+}
+function fitChart(cv){
+  try{
+    const w=cv.clientWidth||1920;
+    const h=(w<760)?1150:512;          // phone/tablet portrait: taller
+    if(cv.height!==h) cv.height=h;    // (clears the canvas — the caller
+  }catch(e){}                          //  always redraws right after)
+}
+
 function paintEquity(cv, eq, st, cfg){
   const ctx=cv.getContext("2d");
   const W=cv.width,H=cv.height;
@@ -406,9 +489,13 @@ function paintEquity(cv, eq, st, cfg){
     V.rlo=vlo-p;V.rhi=vhi+p;
   }
   const t0=V.t0,t1=V.t1,rlo=V.rlo,rhi=V.rhi;
-  const y=v=>H-24-((v-rlo)/(rhi-rlo))*(H-40);
-  const x=t=>8+((t-t0)/Math.max(1,t1-t0))*(W-110);
-  const xInv=px=>t0+((px-8)/(W-110))*Math.max(1,t1-t0);
+  /* v1.8: k-scaled plot geometry (see chartK above). At k=1 every
+     value is byte-identical to the v1.7 desktop rendering. */
+  const k=chartK(cv);
+  const PL=8*k,PR=110*k,PT=16*k,PB=24*k;
+  const y=v=>H-PB-((v-rlo)/(rhi-rlo))*(H-PT-PB);
+  const x=t=>PL+((t-t0)/Math.max(1,t1-t0))*(W-PR);
+  const xInv=px=>t0+((px-PL)/(W-PR))*Math.max(1,t1-t0);
 
   /* ---- phase background bands (from eq.phases) ---- */
   const PHCOL={PEAK:"rgba(125,221,85,0.10)",MARKUP:"rgba(125,221,85,0.16)",
@@ -422,10 +509,10 @@ function paintEquity(cv, eq, st, cfg){
     const c=PHCOL[phases[i][1]];
     if(!c) continue;
     const x0=Math.max(0,x(Date.parse(phases[i][0])));
-    const x1=(i+1<phases.length)?x(Date.parse(phases[i+1][0])):W-102;
+    const x1=(i+1<phases.length)?x(Date.parse(phases[i+1][0])):W-PR+PL;
     if(x1<=x0) continue;
     ctx.fillStyle=c;
-    ctx.fillRect(x0,2,Math.max(1,x1-x0),H-24);
+    ctx.fillRect(x0,2,Math.max(1,x1-x0),H-PB);
   }
 
   /* ---- trade markers: circle in the book's colour; fill green=buy, red=sell ---- */
@@ -440,24 +527,28 @@ function paintEquity(cv, eq, st, cfg){
       let best=s.pts[0],bd=Infinity;      // nearest point in time
       s.pts.forEach(p=>{const d=Math.abs(Date.parse(p[0])-tt);
         if(d<bd){bd=d;best=p;}});
-      ctx.beginPath();ctx.arc(x(Date.parse(best[0])),y(best[1]),4,0,7);
-      ctx.strokeStyle=s.color;ctx.lineWidth=1.6;ctx.stroke();
+      ctx.beginPath();ctx.arc(x(Date.parse(best[0])),y(best[1]),4*k,0,7);
+      ctx.strokeStyle=s.color;ctx.lineWidth=1.6*k;ctx.stroke();
       ctx.fillStyle=t.action==="BUY"?"#7d5":"#f66";
       ctx.fill();
     });
   });
 
   /* ---- y grid + EUR labels (5 lines — enough reference once zoomed) ---- */
-  ctx.strokeStyle="#282828";ctx.fillStyle="#888";ctx.font="10px sans-serif";
+  ctx.strokeStyle="#282828";ctx.fillStyle="#888";
+  ctx.font=Math.round(10*k)+"px sans-serif";
   for(let i=0;i<=4;i++){
     const v=rlo+(i/4)*(rhi-rlo),yy=y(v);
-    ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(W-102,yy);ctx.stroke();
-    ctx.fillText("\u20ac"+Math.round(v).toLocaleString("de-DE"),W-96,yy+3);
+    ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(W-PR+PL,yy);ctx.stroke();
+    ctx.fillText("\u20ac"+Math.round(v).toLocaleString("de-DE"),
+                 W-PR+14*k,yy+3*k);
   }
 
   /* ---- x axis: day ticks when zoomed in, month/year ticks otherwise ---- */
   const MONTHS=["Jan","Feb","M\u00e4r","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
-  const pxPerDay=(W-110)/Math.max(1,(t1-t0)/86400000);
+  const XTB=H-PB+16*k;                  // x-axis label baseline
+  if(true){
+  const pxPerDay=(W-PR)/Math.max(1,(t1-t0)/86400000);
   if(pxPerDay>=14){
     const step=pxPerDay>=40?1:pxPerDay>=16?2:pxPerDay>=7?5:10;
     let ddt=new Date(t0);ddt=new Date(ddt.getFullYear(),ddt.getMonth(),ddt.getDate());
@@ -466,11 +557,11 @@ function paintEquity(cv, eq, st, cfg){
       if(ddt.getTime()>=t0&&(ddt.getDate()-1)%step===0){   // sit 1 day apart)
         const dx=x(ddt.getTime());
         ctx.strokeStyle="#333";
-        ctx.beginPath();ctx.moveTo(dx,H-24);ctx.lineTo(dx,H-19);ctx.stroke();
-        if(dx-lastLx>=26){
+        ctx.beginPath();ctx.moveTo(dx,H-PB);ctx.lineTo(dx,H-PB+5*k);ctx.stroke();
+        if(dx-lastLx>=26*k){
           ctx.fillStyle="#888";
           ctx.fillText(("0"+ddt.getDate()).slice(-2)+"."+
-                       ("0"+(ddt.getMonth()+1)).slice(-2),dx-9,H-8);
+                       ("0"+(ddt.getMonth()+1)).slice(-2),dx-9*k,XTB);
           lastLx=dx;
         }
       }
@@ -483,20 +574,21 @@ function paintEquity(cv, eq, st, cfg){
     while(mdt.getTime()<=t1){
       const mx=x(mdt.getTime());
       ctx.strokeStyle="#333";
-      ctx.beginPath();ctx.moveTo(mx,H-24);ctx.lineTo(mx,H-19);ctx.stroke();
-      const pxPerMonth=(W-110)/Math.max(1,((t1-t0)/(30.44*86400000)));
+      ctx.beginPath();ctx.moveTo(mx,H-PB);ctx.lineTo(mx,H-PB+5*k);ctx.stroke();
+      const pxPerMonth=(W-PR)/Math.max(1,((t1-t0)/(30.44*86400000)));
       if(pxPerMonth>34 || mdt.getMonth()%2===0){
         ctx.fillStyle="#888";
-        ctx.fillText(MONTHS[mdt.getMonth()],mx-9,H-8);
+        ctx.fillText(MONTHS[mdt.getMonth()],mx-9*k,XTB);
       }
       if(mdt.getMonth()===0||lastYearLabel===null){
-        ctx.fillStyle="#aaa";ctx.font="bold 11px sans-serif";
-        ctx.fillText(String(mdt.getFullYear()),mx-14,H-8);
-        ctx.font="10px sans-serif";
+        ctx.fillStyle="#aaa";ctx.font="bold "+Math.round(11*k)+"px sans-serif";
+        ctx.fillText(String(mdt.getFullYear()),mx-14*k,XTB);
+        ctx.font=Math.round(10*k)+"px sans-serif";
         lastYearLabel=mdt.getFullYear();
       }
       mdt=new Date(mdt.getFullYear(),mdt.getMonth()+1,1);
     }
+  }
   }
 
   /* ---- series lines + labels at the last VISIBLE point ----
@@ -510,41 +602,42 @@ function paintEquity(cv, eq, st, cfg){
     ctx.beginPath();
     s.pts.forEach((p,i)=>{const px=x(Date.parse(p[0])),py=y(p[1]);
       i?ctx.lineTo(px,py):ctx.moveTo(px,py);});
-    ctx.strokeStyle=s.color;ctx.lineWidth=1.8;ctx.stroke();
+    ctx.strokeStyle=s.color;ctx.lineWidth=1.8*k;ctx.stroke();
     const vis=s.pts.filter(p=>Date.parse(p[0])<=t1);
     const last=vis.length?vis[vis.length-1]:s.pts[0];
-    ctx.beginPath();ctx.arc(x(Date.parse(last[0])),y(last[1]),2.5,0,7);
+    ctx.beginPath();ctx.arc(x(Date.parse(last[0])),y(last[1]),2.5*k,0,7);
     ctx.fillStyle=s.color;ctx.fill();
     _labels.push({name:BOOK_SHORT[s.name]||s.name,
                   val:Math.round(last[1]),color:s.color,
-                  lx:Math.min(x(Date.parse(last[0]))+6,W-86),
-                  ly:y(last[1])+3});
+                  lx:Math.min(x(Date.parse(last[0]))+6*k,W-PR+24*k),
+                  ly:y(last[1])+3*k});
   });
   _labels.sort((a,b)=>a.ly-b.ly);
   for(let i=1;i<_labels.length;i++)        /* anti-collision: >=12 px apart */
-    if(_labels[i].ly-_labels[i-1].ly<12) _labels[i].ly=_labels[i-1].ly+12;
+    if(_labels[i].ly-_labels[i-1].ly<12*k) _labels[i].ly=_labels[i-1].ly+12*k;
   for(let i=_labels.length-2;i>=0;i--)     /* and never off the plot area */
-    if(_labels[i+1].ly-_labels[i].ly<12) _labels[i].ly=_labels[i+1].ly-12;
-  ctx.font="10px sans-serif";ctx.lineJoin="round";ctx.miterLimit=1;
+    if(_labels[i+1].ly-_labels[i].ly<12*k) _labels[i].ly=_labels[i+1].ly-12*k;
+  ctx.font=Math.round(10*k)+"px sans-serif";ctx.lineJoin="round";ctx.miterLimit=1;
   for(const L of _labels){
-    L.ly=Math.max(16,Math.min(H-8,L.ly));
+    L.ly=Math.max(PT,Math.min(H-PB+16*k,L.ly));
     const txt=`${L.name} \u20ac${L.val.toLocaleString("de-DE")}`;
-    ctx.strokeStyle="rgba(17,17,17,0.85)";ctx.lineWidth=3;ctx.strokeText(txt,L.lx,L.ly);
+    ctx.strokeStyle="rgba(17,17,17,0.85)";ctx.lineWidth=3*k;
+    ctx.strokeText(txt,L.lx,L.ly);
     ctx.fillStyle=L.color;ctx.fillText(txt,L.lx,L.ly);
   }
 
   /* ---- zoom indicator ---- */
   if(V.t0>T0+(T1-T0)*0.005||V.t1<T1-(T1-T0)*0.005||!V.yAuto){
-    ctx.fillStyle="#888";ctx.font="10px sans-serif";
-    ctx.fillText("zoomed \u2014 double-click resets",10,12);
+    ctx.fillStyle="#888";ctx.font=Math.round(10*k)+"px sans-serif";
+    ctx.fillText("zoomed \u2014 double-click resets",10*k,12*k);
   }
 
   /* ---- crosshair readout (position set by the pan/zoom wiring below) ---- */
   const hv=st.hover;
-  if(hv&&hv.px>=0&&hv.px<=W-102&&hv.py>=16&&hv.py<=H-24){
+  if(hv&&hv.px>=0&&hv.px<=W-PR+PL&&hv.py>=PT&&hv.py<=H-PB){
     const tc=xInv(hv.px);
-    ctx.strokeStyle="#666";ctx.setLineDash([4,3]);
-    ctx.beginPath();ctx.moveTo(hv.px,16);ctx.lineTo(hv.px,H-24);ctx.stroke();
+    ctx.strokeStyle="#666";ctx.setLineDash([4*k,3*k]);
+    ctx.beginPath();ctx.moveTo(hv.px,PT);ctx.lineTo(hv.px,H-PB);ctx.stroke();
     ctx.setLineDash([]);
     const lines=[{t:new Date(tc).toLocaleDateString("de-DE",
       {day:"2-digit",month:"2-digit",year:"numeric"}),c:"#aaa"}];
@@ -557,7 +650,7 @@ function paintEquity(cv, eq, st, cfg){
       if(pt<=tc) phAt=p[1]; else break;}
     if(phAt) lines.push({t:"phase "+phAt,c:phaseColor(phAt)});
     const dots=[];
-    ctx.font="11px sans-serif";
+    ctx.font=Math.round(11*k)+"px sans-serif";
     series.forEach(s=>{
       if(!s.pts.length) return;
       let best=s.pts[0],bd=Infinity;
@@ -568,27 +661,34 @@ function paintEquity(cv, eq, st, cfg){
                  Math.round(best[1]).toLocaleString("de-DE"),c:s.color});
     });
     dots.forEach(d=>{
-      ctx.beginPath();ctx.arc(x(Date.parse(d.p[0])),y(d.p[1]),3.5,0,7);
-      ctx.strokeStyle=d.s.color;ctx.lineWidth=1.5;ctx.stroke();
+      ctx.beginPath();ctx.arc(x(Date.parse(d.p[0])),y(d.p[1]),3.5*k,0,7);
+      ctx.strokeStyle=d.s.color;ctx.lineWidth=1.5*k;ctx.stroke();
     });
-    const bw=Math.max(...lines.map(l=>ctx.measureText(l.t).width))+12;
-    const bh=lines.length*15+8;
-    let bx=hv.px+10; if(bx+bw>W-6) bx=hv.px-10-bw;
-    const by=Math.min(Math.max(16,hv.py-bh/2),H-24-bh);
+    const bw=Math.max(...lines.map(l=>ctx.measureText(l.t).width))+12*k;
+    const bh=lines.length*15*k+8*k;
+    let bx=hv.px+10*k; if(bx+bw>W-6*k) bx=hv.px-10*k-bw;
+    const by=Math.min(Math.max(PT,hv.py-bh/2),H-PB-bh);
     ctx.fillStyle="rgba(27,27,27,0.92)";ctx.strokeStyle="#444";ctx.lineWidth=1;
     ctx.beginPath();
-    if(ctx.roundRect) ctx.roundRect(bx,by,bw,bh,5); else ctx.rect(bx,by,bw,bh);
+    if(ctx.roundRect) ctx.roundRect(bx,by,bw,bh,5*k); else ctx.rect(bx,by,bw,bh);
     ctx.fill();ctx.stroke();
     lines.forEach((l,i)=>{
       ctx.fillStyle=l.c;
-      ctx.fillText(l.t,bx+6,by+16+i*15);
+      ctx.fillText(l.t,bx+6*k,by+16*k+i*15*k);
     });
   }
 }
 
 /* ---- pan & zoom wiring: mouse wheel, drag, pinch, double-click ---- */
 function wireEquity(cv, st, cfg){
-  const PL=8,PR=110,PT=16,PB=24;         // plot-area inset (matches x()/y())
+  /* v1.8: the plot-area inset is a FUNCTION of the canvas width now
+     (k-scaled geometry, same as paintEquity) — the pointers arrive in
+     design units via pos(), so every hit-test must use the SAME
+     scaled PL/PR/PT/PB the paint pass used. geo() is cheap (one
+     clientWidth read) and is re-read per event, so a resize between
+     events can never desync hit-testing from drawing. */
+  const geo=()=>{const k=chartK(cv);
+                  return {PL:8*k,PR:110*k,PT:16*k,PB:24*k};};
   const ZOOM=1.2;                        // 20% per wheel step
   const MINSPAN=2*86400000;              // never tighter than ~2 days
   const pointers=new Map();              // active touch pointers
@@ -633,13 +733,13 @@ function wireEquity(cv, st, cfg){
     zoomAt(p.px,p.py,(both||!e.shiftKey)?k:1,(both||e.shiftKey)?k:1);
   },{passive:false});
   function zoomAt(px,py,kx,ky){
-    const V=st.view;
+    const V=st.view,g=geo();
     if(kx!==1){                         // zoom X around the cursor
-      const tc=V.t0+((px-PL)/(cv.width-PR))*(V.t1-V.t0);
+      const tc=V.t0+((px-g.PL)/(cv.width-g.PR))*(V.t1-V.t0);
       V.t0=tc-(tc-V.t0)*kx;V.t1=tc+(V.t1-tc)*kx;
     }
     if(ky!==1){                         // zoom Y around the cursor
-      const vc=V.rlo+((cv.height-PB-py)/(cv.height-PT-PB))*(V.rhi-V.rlo);
+      const vc=V.rlo+((cv.height-g.PB-py)/(cv.height-g.PT-g.PB))*(V.rhi-V.rlo);
       V.rlo=vc-(vc-V.rlo)*ky;V.rhi=vc+(V.rhi-vc)*ky;
       V.yAuto=false;
     }
@@ -665,22 +765,24 @@ function wireEquity(cv, st, cfg){
     if(pointers.has(e.pointerId)) pointers.set(e.pointerId,pos(e));
     if(pinch&&pointers.size>=2){        // pinch = zoom both axes, centered
       const [a,b]=[...pointers.values()];   // on the fingers' midpoint
+      const g=geo();
       const d=Math.hypot(a.px-b.px,a.py-b.py)||1;
       const P=pinch,V=st.view;
       const k=Math.min(10,Math.max(0.1,P.d0/d));
       const mx=(a.px+b.px)/2,my=(a.py+b.py)/2;
-      const tc=P.t0+((mx-PL)/(cv.width-PR))*(P.t1-P.t0);
-      const vc=P.rlo+((cv.height-PB-my)/(cv.height-PT-PB))*(P.rhi-P.rlo);
+      const tc=P.t0+((mx-g.PL)/(cv.width-g.PR))*(P.t1-P.t0);
+      const vc=P.rlo+((cv.height-g.PB-my)/(cv.height-g.PT-g.PB))*(P.rhi-P.rlo);
       V.t0=tc-(tc-P.t0)*k;V.t1=tc+(P.t1-tc)*k;
       V.rlo=vc-(vc-P.rlo)*k;V.rhi=vc+(P.rhi-vc)*k;
       V.yAuto=false;
       afterMove();return;
     }
     if(drag){                           // pan: the curve follows the cursor
+      const g=geo();
       const p=pos(e),V=st.view;
-      const dt=(p.px-drag.px)/(cv.width-PR)*(drag.t1-drag.t0);
+      const dt=(p.px-drag.px)/(cv.width-g.PR)*(drag.t1-drag.t0);
       V.t0=drag.t0-dt;V.t1=drag.t1-dt;
-      const dv=(drag.py-p.py)/(cv.height-PT-PB)*(drag.rhi-drag.rlo);
+      const dv=(drag.py-p.py)/(cv.height-g.PT-g.PB)*(drag.rhi-drag.rlo);
       V.rlo=drag.rlo-dv;V.rhi=drag.rhi-dv;
       V.yAuto=false;
       afterMove();return;
@@ -702,7 +804,11 @@ function wireEquity(cv, st, cfg){
   });
 }
 
-/* One factory, two charts: identical engine, independent zoom state. */
+/* One factory, two charts: identical engine, independent zoom state.
+   v1.8: draw() re-fits the canvas aspect first (phones get the taller
+   backing height), and a debounced window-resize re-fits + redraws
+   with the cached data (st.last) — rotating the phone or resizing the
+   browser re-renders the chart readable in both orientations. */
 function makeChart(canvasId, cfg){
   const cv=document.getElementById(canvasId);
   if(!cv) return null;
@@ -711,10 +817,21 @@ function makeChart(canvasId, cfg){
             ext:{T0:0,T1:0,lo:0,hi:1},   // full-data extents (zoom clamps)
             last:null,hover:null,raf:0};
   wireEquity(cv,st,cfg);
-  return {cv,st,cfg,draw(eq){st.last=eq;paintEquity(cv,eq,st,cfg);}};
+  fitChart(cv);
+  return {cv,st,cfg,
+          draw(eq){fitChart(cv);st.last=eq;paintEquity(cv,eq,st,cfg);}};
 }
 const booksChart=makeChart("daxchart",{legendId:"eqlegend"});
 window._eqView=booksChart?booksChart.st.view:null;   // debugging / tests
+let _eqRsz=null;                                 // v1.8: debounced
+window.addEventListener("resize",()=>{            // re-fit + redraw
+  clearTimeout(_eqRsz);
+  _eqRsz=setTimeout(()=>{
+    try{
+      if(booksChart&&booksChart.st.last) booksChart.draw(booksChart.st.last);
+    }catch(e){}
+  },150);
+});
 
 
 async function tick(){
@@ -789,10 +906,11 @@ async function tick(){
     const ret=b.return_since_inception_pct;
     const daxp=b.dax_perf_since_inception_pct;
     const inc=b.inception_date||"?";
-    /* v1.5: the shared fixed grid (TT_COLGROUP/TT_HEAD/ttRowsHtml) —
-       same columns and formatting as the private page's trade tables,
-       minus 'reason'; identical column boundaries in every book. */
-    const tr=ttRowsHtml(b.recent_trades);
+    /* v1.5/v1.8: the shared fixed grid (TT_COLGROUP/TT_HEAD or the
+       mobile TT_M_* subset) — same columns and formatting as the
+       private page's trade tables, minus 'reason'; identical column
+       boundaries in every book. */
+    const tr=ttRowsHtml(b.recent_trades,MOBILE.matches);
     return `<h2>🤖 ${dn} PORTFOLIO`+
       `</h2><div class="tile">`+
       `<div class="name">since ${inc} · started from €${fmt(b.inception_capital)} `+
@@ -805,9 +923,11 @@ async function tick(){
       ` <span class="small">(limit ${fmt(lim)}%`+
       (b.hist_max_dd_pct!=null?` · hist max ${fmt(b.hist_max_dd_pct)}%`:"")+
       `)</span>`+
-      lotsTableHtml(b.lots)+
+      `<div class="lotswrap xscroll">`+lotsTableHtml(b.lots)+`</div>`+
       (tr?`<div class="small" style="margin-top:6px">recent trades:</div>`+
-        `<table class="tt">${TT_COLGROUP}${TT_HEAD}${tr}</table>`:"")+
+        `<div class="xscroll"><table class="tt">`+
+        (MOBILE.matches?TT_M_COLGROUP+TT_M_HEAD:TT_COLGROUP+TT_HEAD)+
+        `${tr}</table></div>`:"")+
       `</div>`;
   }).join("");
 
@@ -835,6 +955,14 @@ async function tick(){
  }
 }
 tick();setInterval(tick,30000);
+/* v1.8: crossing the 759px breakpoint (rotate / resize) re-renders
+   the tables in the other grid immediately, not at the next 30s
+   tick. addEventListener for modern browsers, addListener (old
+   Safari) as the fallback. */
+try{
+  if(MOBILE.addEventListener) MOBILE.addEventListener("change",tick);
+  else if(MOBILE.addListener) MOBILE.addListener(tick);
+}catch(e){}
 /* ---- visitor counter (Abacus; owner excluded via localStorage flag) ---- */
 (async()=>{
   const el=document.getElementById("visits");
