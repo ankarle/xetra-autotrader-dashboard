@@ -37,6 +37,11 @@ td.small,td.xs,th.small,th.xs{color:#ddd}
    exactly like private.html — every fixed-format column gets a fixed
    pixel width measured from the widest value the engine writes, the
    cell padding is 6px instead of 8px.
+   v1.9 (operator request 2026-12-29): ALL traders list ALL trade
+      requests incl. attempts - refused / unfilled / passive-resting
+      / low_conf / no_price / insufficient_cash rows ride along in
+      every book's trades table, red in the status column; chart dots
+      stay EXECUTED trades only (dashboard_writer filters server-side).
    v1.8 (operator request 2026-12-29): on this page (no 'reason'
    column) the width-less absorbing column is now the LAST one
    (status), not 'company' — with company absorbing, a long company
@@ -90,7 +95,7 @@ a{color:#9fd;text-decoration:none}a:hover{text-decoration:underline}
 .wcrash.cur{color:#f66;border:3px solid #f66;font-weight:700;font-size:14px}
 </style></head><body>
 
-<h1>XETRA AUTOTRADER <span class="version">v1.8</span></h1>
+<h1>XETRA AUTOTRADER <span class="version">v1.9</span></h1>
 <div class="tagline">Auto-Trader XETRA · public view · Not investment advice, no liability assumed. Past performance is not indicative of future results. Trading involves risk of loss.</div>
 <div class="tagline">All trades are <b>virtual trades</b> — no real orders are placed. They are executed on real intraday XETRA market data, 15 minutes delayed, and include realistic commissions, slippage and interest — so results are equivalent to what real trades would have achieved.</div>
 
@@ -141,7 +146,7 @@ a{color:#9fd;text-decoration:none}a:hover{text-decoration:underline}
       <b style="color:#9fd">weight</b> — the lot's share of the book's total value (%)<br>
       <b style="color:#9fd">comm.</b> — commission paid on the trade (€)<br>
       <b style="color:#9fd">realized</b> — realized profit/loss of the trade (€, net of commission)<br>
-      <b style="color:#9fd">status</b> — execution status of the trade: <b>ok</b> = engine order filled at the broker · <b>adopted</b> = external position adopted into a managed book · <b>ext_sell</b> = sold outside the engine, the lot was retired; rejected or cancelled orders never become table rows (journaled + alerted instead)<br>
+      <b style="color:#9fd">status</b> — execution status of the trade: <b>ok</b> = engine order filled at the broker · <b>adopted</b> = external position adopted into a managed book · <b>ext_sell</b> = sold outside the engine, the lot was retired · <b>refused:</b>&nbsp;gate / <b>unfilled:</b>&nbsp;why / <b>passive: resting</b> / <b>low_conf · no_price · insufficient_cash</b> = the request WAS made but did not trade — every trader lists every trade request, successful or not (v2.5.19f, operator request 2026-12-29; before, only fills were rows)<br>
       <b style="color:#9fd">lot</b> — purchase block number within the position (pyramiding = multiple lots)<br>
     </div>
   </div>
@@ -241,7 +246,7 @@ function ttRowsHtml(rows,mobile){
         `<td>${esc(t.action)}</td><td>${esc(t.ticker)}</td>`+
         `<td>${eur(t.price)}</td>`+
         `<td class="${(r||0)>=0?"ok":"bad"}">${r==null?"–":(r>=0?"+":"−")+eur(Math.abs(r))}</td>`+
-        `<td class="xs" title="${esc(t.status||"")}">${esc(t.status||"")}</td></tr>`;
+        `<td class="xs${(t.status==="ok")?" ok":(["adopted","ext_sell"].includes(t.status)?"":(t.status?" bad":""))}" title="${esc(t.status||"")}">${esc(t.status||"")}</td></tr>`;
     }
     return `<tr>`+
       `<td title="${esc(t.ts)}">${esc(t.ts)}</td>`+
@@ -252,7 +257,7 @@ function ttRowsHtml(rows,mobile){
       `<td>${fmt(t.shares)}</td><td>${eur(t.price)}</td>`+
       `<td>${t.commission==null?"–":eur(t.commission)}</td>`+
       `<td class="${(r||0)>=0?"ok":"bad"}">${r==null?"–":(r>=0?"+":"−")+eur(Math.abs(r))}</td>`+
-      `<td class="xs" title="${esc(t.status||"")}">${esc(t.status||"")}</td></tr>`;
+      `<td class="xs${(t.status==="ok")?" ok":(["adopted","ext_sell"].includes(t.status)?"":(t.status?" bad":""))}" title="${esc(t.status||"")}">${esc(t.status||"")}</td></tr>`;
   }).join("");
 }
 const BOOK_SHORT={"MOM3":"MOM","BPM_Floor_Pyr":"BPP","ADA":"ADA","BPM_Wide_Ladder":"BWL","PORT_A1WL":"A1WL","PORT_M3WL":"M3WL","PORT_TRI":"TRI"};
